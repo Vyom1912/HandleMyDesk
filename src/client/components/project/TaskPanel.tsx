@@ -6,8 +6,9 @@ import { useApp } from '../../context/AppContext';
 import { useProject } from './ProjectContext';
 import { useDialogBehavior } from '../ui/Modal';
 import { Avatar, formatDate, isOverdue, timeAgo } from '../ui/Badges';
-import { Button, IconButton, textareaClass } from '../ui/Field';
+import { Button, IconButton } from '../ui/Field';
 import { Markdown } from '../ui/Markdown';
+import { RichTextEditor } from '../ui/RichTextEditor';
 import { TASK_STATUS_OPTIONS } from './sections/TasksSection';
 
 const propSelect =
@@ -20,35 +21,10 @@ const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, ch
   </div>
 );
 
-const URL_PATTERN = /(https?:\/\/[^\s<]+[^\s<.,;:!?)])/g;
-
-/** Comment text with @mentions highlighted and links clickable. Built as React nodes, never HTML. */
-const CommentText: React.FC<{ text: string; mentionNames: string[] }> = ({ text, mentionNames }) => {
-  const escaped = mentionNames.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  const splitter = escaped.length ? new RegExp(`(@(?:${escaped.join('|')}))`, 'g') : null;
-  const parts = splitter ? text.split(splitter) : [text];
-  return (
-    <div className="text-sm text-fg leading-relaxed whitespace-pre-wrap break-words">
-      {parts.map((part, i) =>
-        splitter && mentionNames.some((n) => part === `@${n}`) ? (
-          <span key={i} className="px-0.5 rounded bg-accent-soft text-accent-ink font-medium">
-            {part}
-          </span>
-        ) : (
-          part.split(URL_PATTERN).map((piece, j) =>
-            /^https?:\/\//.test(piece) ? (
-              <a key={`${i}-${j}`} href={piece} target="_blank" rel="noopener noreferrer" className="text-accent-ink underline underline-offset-2 break-all">
-                {piece}
-              </a>
-            ) : (
-              <React.Fragment key={`${i}-${j}`}>{piece}</React.Fragment>
-            )
-          )
-        )
-      )}
-    </div>
-  );
-};
+/** Comment text with @mentions highlighted and Markdown formatting. Built as React nodes, never HTML. */
+const CommentText: React.FC<{ text: string; mentionNames: string[] }> = ({ text, mentionNames }) => (
+  <Markdown source={text} mentionNames={mentionNames} className="text-sm" />
+);
 
 /** Comment box with @mention suggestions from the project team. */
 const MentionInput: React.FC<{
@@ -110,16 +86,17 @@ const MentionInput: React.FC<{
 
   return (
     <div className="relative">
-      <textarea
-        ref={ref}
+      <RichTextEditor
+        compact
+        textareaRef={ref}
         rows={3}
         autoFocus={autoFocus}
         value={text}
         placeholder={placeholder}
-        aria-label={placeholder}
-        onChange={(e) => {
-          setText(e.target.value);
-          detect(e.target.value, e.target.selectionStart);
+        ariaLabel={placeholder}
+        onChange={(nextVal) => {
+          setText(nextVal);
+          detect(nextVal, ref.current?.selectionStart ?? nextVal.length);
         }}
         onKeyDown={(e) => {
           if (suggestions.length) {
@@ -144,7 +121,6 @@ const MentionInput: React.FC<{
             submit();
           }
         }}
-        className={`${textareaClass} resize-y`}
       />
       {suggestions.length > 0 && (
         <ul role="listbox" aria-label="People to mention" className="absolute left-0 bottom-full mb-1 z-10 w-64 bg-surface border border-line rounded-lg shadow-[0_8px_28px_rgb(0_0_0/0.14)] p-1">
@@ -430,20 +406,20 @@ export const TaskPanel: React.FC<{ taskId: string; onClose: () => void }> = ({ t
             </div>
             {editingDescription ? (
               <div className="space-y-2">
-                <textarea
+                <RichTextEditor
                   autoFocus
                   rows={6}
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={setDescription}
                   onKeyDown={(e) => {
                     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
                       patch({ description });
                       setEditingDescription(false);
                     }
                   }}
-                  className={`${textareaClass} font-mono text-meta`}
-                  placeholder="Details, acceptance criteria, links… Markdown supported."
-                  aria-label="Description"
+                  textareaClassName="font-mono text-meta"
+                  placeholder="Details, acceptance criteria, links…"
+                  ariaLabel="Description"
                 />
                 <div className="flex justify-end gap-2">
                   <Button variant="secondary" size="sm" onClick={() => setEditingDescription(false)}>

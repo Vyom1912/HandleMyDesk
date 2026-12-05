@@ -3,8 +3,9 @@ import { useApp } from '../../context/AppContext';
 import { Client, Project, ProjectTemplate } from '../../../types';
 import { api } from '../../services/api';
 import { Modal, useDirty } from '../ui/Modal';
-import { Field, inputClass, selectClass, textareaClass, Button } from '../ui/Field';
+import { Field, inputClass, selectClass, Button } from '../ui/Field';
 import { Avatar } from '../ui/Badges';
+import { RichTextEditor } from '../ui/RichTextEditor';
 
 const today = () => new Date().toISOString().split('T')[0];
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().split('T')[0];
@@ -213,7 +214,7 @@ export const CreateProjectModal: React.FC = () => {
         </div>
 
         <Field label="Short description">
-          <textarea rows={3} placeholder="What is this project about?" value={description} onChange={(e) => setDescription(e.target.value)} className={textareaClass} />
+          <RichTextEditor rows={3} placeholder="What is this project about?" value={description} onChange={setDescription} />
         </Field>
 
         <fieldset>

@@ -5,8 +5,9 @@ import { useProject } from '../ProjectContext';
 import { api } from '../../../services/api';
 import { Project, Task, ProjectLink, ProjectStage } from '../../../../types';
 import { Avatar, PriorityBadge, StatusBadge, Tag, formatDate, isOverdue, timeAgo } from '../../ui/Badges';
-import { Button, textareaClass } from '../../ui/Field';
+import { Button } from '../../ui/Field';
 import { Markdown } from '../../ui/Markdown';
+import { RichTextEditor } from '../../ui/RichTextEditor';
 import { TaskCheckbox } from './TasksSection';
 import { LINK_CATEGORIES, LinkEditor, hostOf } from './LinksSection';
 
@@ -144,23 +145,21 @@ const AboutBlock: React.FC = () => {
 
       {editing ? (
         <div className="space-y-2">
-          <textarea
+          <RichTextEditor
             autoFocus
             rows={14}
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={setDraft}
             onKeyDown={(e) => {
               if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') save();
               if (e.key === 'Escape') setEditing(false);
             }}
             placeholder={DESCRIPTION_PLACEHOLDER}
-            className={`${textareaClass} font-mono text-meta leading-relaxed`}
-            aria-label="Project description"
+            textareaClassName="font-mono text-meta leading-relaxed"
+            ariaLabel="Project description"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-fg-faint">
-              Markdown supported: <code className="font-mono">## heading</code>, <code className="font-mono">- list</code>, <code className="font-mono">- [ ] checklist</code>, <code className="font-mono">**bold**</code>, links. Ctrl+Enter to save.
-            </p>
+            <p className="text-xs text-fg-faint">Use the toolbar or Markdown. Ctrl+Enter to save.</p>
             <div className="flex gap-2">
               <Button variant="secondary" onClick={() => setEditing(false)}>
                 Cancel

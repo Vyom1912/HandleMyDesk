@@ -5,6 +5,8 @@ import { api } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
 import { useProject } from '../ProjectContext';
 import { Avatar } from '../../ui/Badges';
+import { Markdown } from '../../ui/Markdown';
+import { RichTextEditor } from '../../ui/RichTextEditor';
 
 const dayLabel = (iso: string) => {
   const d = new Date(iso);
@@ -101,7 +103,7 @@ export const ChatSection: React.FC = () => {
                       </time>
                     </div>
                   )}
-                  <div className="text-sm text-fg leading-relaxed whitespace-pre-wrap break-words">{msg.text}</div>
+                  <Markdown source={msg.text} className="text-sm" />
                 </div>
               </div>
             </React.Fragment>
@@ -116,32 +118,32 @@ export const ChatSection: React.FC = () => {
         }}
         className="p-3 border-t border-line"
       >
-        <div className="flex items-end gap-2 border border-line-strong rounded-lg px-3 py-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
-          <label htmlFor="chat-input" className="sr-only">
-            Message
-          </label>
-          <textarea
-            id="chat-input"
-            rows={1}
+        <div className="flex items-end gap-2">
+          <RichTextEditor
+            compact
+            allowPreview={false}
+            rows={2}
             placeholder="Message the team"
             value={draft}
             maxLength={4000}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={setDraft}
+            ariaLabel="Message"
+            className="flex-1"
+            textareaClassName="max-h-32"
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
                 send();
               }
             }}
-            className="flex-1 resize-none max-h-32 bg-transparent text-sm text-fg placeholder:text-fg-faint focus:outline-none py-0.5"
           />
           <button
             type="submit"
             disabled={!draft.trim() || sending}
-            className="w-7 h-7 shrink-0 flex items-center justify-center rounded-md bg-accent hover:bg-accent-hover disabled:bg-hover disabled:text-fg-faint text-on-accent transition-colors"
+            className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-accent hover:bg-accent-hover disabled:bg-hover disabled:text-fg-faint text-on-accent transition-colors"
             aria-label="Send message"
           >
-            <ArrowUp size={15} />
+            <ArrowUp size={16} />
           </button>
         </div>
         <p className="touch-hidden text-xs text-fg-faint mt-1.5 px-1">Enter to send · Shift+Enter for a new line</p>

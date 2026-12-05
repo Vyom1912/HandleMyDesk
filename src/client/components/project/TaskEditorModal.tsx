@@ -5,7 +5,8 @@ import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
 import { useProject } from './ProjectContext';
 import { Modal, useDirty } from '../ui/Modal';
-import { Field, inputClass, selectClass, textareaClass, Button, IconButton } from '../ui/Field';
+import { Field, inputClass, selectClass, Button, IconButton } from '../ui/Field';
+import { RichTextEditor } from '../ui/RichTextEditor';
 import { TASK_STATUS_OPTIONS } from './sections/TasksSection';
 
 interface Props {
@@ -183,7 +184,7 @@ export const TaskEditorModal: React.FC<Props> = ({ open, task, defaults, onClose
         </div>
 
         <Field label="Description">
-          <textarea rows={4} className={textareaClass} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Details, acceptance criteria, links…" />
+          <RichTextEditor rows={4} value={description} onChange={setDescription} placeholder="Details, acceptance criteria, links…" />
         </Field>
 
         <div>

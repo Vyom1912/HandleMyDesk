@@ -6,7 +6,9 @@ import { useApp } from '../../../context/AppContext';
 import { useProject } from '../ProjectContext';
 import { StatusBadge, formatDate, isOverdue } from '../../ui/Badges';
 import { Modal, useDirty } from '../../ui/Modal';
-import { Button, Field, IconButton, inputClass, selectClass, textareaClass, EmptyState } from '../../ui/Field';
+import { Button, Field, IconButton, inputClass, selectClass, EmptyState } from '../../ui/Field';
+import { Markdown } from '../../ui/Markdown';
+import { RichTextEditor } from '../../ui/RichTextEditor';
 
 const DeliverableEditor: React.FC<{ deliverable: ProjectDeliverable | null; open: boolean; onClose: () => void }> = ({ deliverable, open, onClose }) => {
   const { projectId, teamMembers, setDeliverables, reload } = useProject();
@@ -73,7 +75,7 @@ const DeliverableEditor: React.FC<{ deliverable: ProjectDeliverable | null; open
           <input data-autofocus required className={inputClass} value={form.title} onChange={(e) => set({ title: e.target.value })} />
         </Field>
         <Field label="Description">
-          <textarea rows={2} className={textareaClass} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+          <RichTextEditor compact rows={3} value={form.description} onChange={(v) => set({ description: v })} placeholder="Deliverable scope, acceptance criteria…" />
         </Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Due date">
@@ -152,7 +154,7 @@ export const DeliverablesSection: React.FC = () => {
                     <h3 className="text-sm font-medium text-fg">{d.title}</h3>
                     <StatusBadge status={d.status} />
                   </div>
-                  {d.description && <p className="text-meta text-fg-muted mt-0.5">{d.description}</p>}
+                  {d.description && <Markdown source={d.description} className="text-meta text-fg-muted mt-0.5" />}
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-fg-faint mt-1">
                     <span>{d.ownerName}</span>
                     <span className={overdue ? 'text-tone-red-fg' : ''}>Due {formatDate(d.dueDate)}</span>

@@ -5,8 +5,9 @@ import { api } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
 import { useProject } from '../ProjectContext';
 import { formatDateTime, label, timeAgo } from '../../ui/Badges';
-import { Button, IconButton, selectClass, textareaClass } from '../../ui/Field';
+import { Button, IconButton, selectClass } from '../../ui/Field';
 import { Markdown } from '../../ui/Markdown';
+import { RichTextEditor } from '../../ui/RichTextEditor';
 import { OPEN_NOTE_KEY } from '../../modals/QuickProjectPickerModal';
 
 const CATEGORIES: ProjectNote['category'][] = ['meeting', 'architecture', 'spec', 'feedback'];
@@ -134,14 +135,14 @@ export const NotesSection: React.FC = () => {
                 ))}
               </select>
             </div>
-            <textarea
+            <RichTextEditor
               rows={18}
-              aria-label="Note content"
-              className={`${textareaClass} font-mono text-meta leading-relaxed`}
+              ariaLabel="Note content"
+              textareaClassName="font-mono text-meta leading-relaxed"
               value={content}
-              onChange={(e) => setContent(e.target.value)}
+              onChange={setContent}
               onKeyDown={(e) => (e.ctrlKey || e.metaKey) && e.key === 'Enter' && save()}
-              placeholder="Write in Markdown: ## headings, - lists, - [ ] checklists, **bold**, links…"
+              placeholder="Write your note… Use the toolbar or Markdown (## headings, - lists, - [ ] checklists, **bold**)."
             />
             <div className="flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setEditing(null)}>

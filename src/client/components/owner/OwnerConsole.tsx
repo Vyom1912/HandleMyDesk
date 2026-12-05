@@ -7,7 +7,9 @@ import { PasswordInput } from '../ui/PasswordInput';
 import { OfficeSummary, OwnerProfile, OwnerLogEntry, SupportTicket, SupportCategory } from '../../../types';
 import { api, setStoredToken, enterOfficeAsSupport, UNAUTHORIZED_EVENT } from '../../services/api';
 import { Modal, useDirty } from '../ui/Modal';
-import { Field, inputClass, textareaClass, selectClass, Button, Segmented, EmptyState } from '../ui/Field';
+import { Field, inputClass, selectClass, Button, Segmented, EmptyState } from '../ui/Field';
+import { Markdown } from '../ui/Markdown';
+import { RichTextEditor } from '../ui/RichTextEditor';
 import { Tag, timeAgo, formatDateTime } from '../ui/Badges';
 
 /*
@@ -408,7 +410,7 @@ const OfficesTab: React.FC<{
               <Stat label="Overdue" value={o.overdueTasks} tone={o.overdueTasks ? 'red' : undefined} />
               <Stat label="Problems" value={o.openTickets} tone={o.openTickets ? 'red' : undefined} />
             </div>
-            {o.notes && <p className="text-meta text-fg-muted mt-3 whitespace-pre-line">{o.notes}</p>}
+            {o.notes && <Markdown source={o.notes} className="text-meta text-fg-muted mt-3" />}
 
             <div className="flex flex-wrap items-center gap-2 mt-3 pt-3 border-t border-line">
               <Button size="sm" onClick={() => onEnter(o)}>
@@ -549,7 +551,7 @@ const AddOfficeModal: React.FC<{ open: boolean; onClose: () => void; onAdded: ()
             onMustChange={(mustChangePassword) => setForm({ ...form, mustChangePassword })}
           />
           <Field label="Notes (only you see these)">
-            <textarea rows={2} className={textareaClass} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Plan, contact phone, anything to remember" />
+            <RichTextEditor compact rows={2} value={form.notes} onChange={(v) => setForm({ ...form, notes: v })} placeholder="Plan, contact phone, anything to remember" />
           </Field>
         </form>
       )}
@@ -611,7 +613,7 @@ const EditOfficeModal: React.FC<{ office: OfficeSummary | null; onClose: () => v
           <input data-autofocus required className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
         <Field label="Notes (only you see these)">
-          <textarea rows={3} className={textareaClass} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <RichTextEditor compact rows={3} value={notes} onChange={setNotes} />
         </Field>
       </form>
     </Modal>
@@ -763,7 +765,9 @@ const ProblemsTab: React.FC<{
             <ol className="p-4 space-y-3">
               {selected.messages.map((m) => (
                 <li key={m.id} className={`max-w-[85%] ${m.from === 'owner' ? 'ml-auto' : ''}`}>
-                  <div className={`px-3 py-2 rounded-lg text-sm whitespace-pre-wrap break-words ${m.from === 'owner' ? 'bg-accent-soft text-fg' : 'bg-subtle text-fg'}`}>{m.text}</div>
+                  <div className={`px-3 py-2 rounded-lg text-sm ${m.from === 'owner' ? 'bg-accent-soft text-fg' : 'bg-subtle text-fg'}`}>
+                    <Markdown source={m.text} className="text-sm" />
+                  </div>
                   <div className={`text-tiny text-fg-faint mt-0.5 ${m.from === 'owner' ? 'text-right' : ''}`}>
                     {m.name} · {formatDateTime(m.at)}
                   </div>
@@ -771,7 +775,7 @@ const ProblemsTab: React.FC<{
               ))}
             </ol>
             <div className="p-4 border-t border-line space-y-2">
-              <textarea rows={3} className={textareaClass} value={reply} onChange={(e) => setReply(e.target.value)} placeholder={`Reply to ${selected.userName}…`} aria-label="Reply" />
+              <RichTextEditor compact rows={3} value={reply} onChange={setReply} placeholder={`Reply to ${selected.userName}…`} ariaLabel="Reply" />
               <div className="flex justify-end">
                 <Button onClick={send} disabled={sending || !reply.trim()}>
                   {sending ? 'Sending…' : 'Send reply'}

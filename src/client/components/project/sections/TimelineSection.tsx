@@ -6,7 +6,9 @@ import { useApp } from '../../../context/AppContext';
 import { useProject } from '../ProjectContext';
 import { StatusBadge, formatDate, isOverdue } from '../../ui/Badges';
 import { Modal, useDirty } from '../../ui/Modal';
-import { Button, Field, IconButton, inputClass, selectClass, textareaClass, EmptyState } from '../../ui/Field';
+import { Button, Field, IconButton, inputClass, selectClass, EmptyState } from '../../ui/Field';
+import { Markdown } from '../../ui/Markdown';
+import { RichTextEditor } from '../../ui/RichTextEditor';
 
 const MilestoneEditor: React.FC<{ milestone: ProjectMilestone | null; open: boolean; onClose: () => void }> = ({ milestone, open, onClose }) => {
   const { projectId, teamMembers, setMilestones, reload } = useProject();
@@ -75,7 +77,7 @@ const MilestoneEditor: React.FC<{ milestone: ProjectMilestone | null; open: bool
           <input data-autofocus required className={inputClass} value={form.title} onChange={(e) => set({ title: e.target.value })} />
         </Field>
         <Field label="Description">
-          <textarea rows={2} className={textareaClass} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+          <RichTextEditor compact rows={3} value={form.description} onChange={(v) => set({ description: v })} placeholder="Milestone goals, key outputs…" />
         </Field>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <Field label="Target date">
@@ -175,7 +177,7 @@ export const TimelineSection: React.FC = () => {
                       </div>
                     )}
                   </div>
-                  {m.description && <p className="text-meta text-fg-muted mt-0.5">{m.description}</p>}
+                  {m.description && <Markdown source={m.description} className="text-meta text-fg-muted mt-0.5" />}
                   <div className="flex items-center gap-3 mt-2">
                     <div className="w-40 h-1 rounded-full bg-hover overflow-hidden" role="progressbar" aria-valuenow={m.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`${m.title} progress`}>
                       <div className={`h-full ${m.status === 'completed' ? 'bg-tone-green-fg' : 'bg-accent'}`} style={{ width: `${m.progress}%` }} />

@@ -5,8 +5,9 @@ import { stageOf } from './OverviewSection';
 import { api } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
 import { useProject } from '../ProjectContext';
-import { Button, Field, inputClass, selectClass, textareaClass } from '../../ui/Field';
+import { Button, Field, inputClass, selectClass } from '../../ui/Field';
 import { Modal } from '../../ui/Modal';
+import { RichTextEditor } from '../../ui/RichTextEditor';
 
 type Form = Pick<Project, 'name' | 'code' | 'description' | 'category' | 'status' | 'priority' | 'startDate' | 'targetDate'> & {
   stage: ProjectStage;
@@ -103,7 +104,7 @@ const SaveAsTemplate: React.FC = () => {
             <input data-autofocus className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
           </Field>
           <Field label="What it's for">
-            <textarea rows={2} className={textareaClass} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="e.g. Our standard e-commerce build" />
+            <RichTextEditor compact rows={2} value={description} onChange={setDescription} placeholder="e.g. Our standard e-commerce build" />
           </Field>
           <p className="text-meta text-fg-muted">Tasks are copied without their assignees, comments or progress.</p>
         </div>
@@ -204,8 +205,8 @@ export const SettingsSection: React.FC = () => {
             <Field label="Category">
               <input className={inputClass} value={form.category} onChange={(e) => set({ category: e.target.value })} />
             </Field>
-            <Field label="Description" hint="Shown on the project overview. Markdown supported.">
-              <textarea rows={5} className={`${textareaClass} font-mono text-meta`} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+            <Field label="Description" hint="Shown on the project overview. Supports toolbar formatting & Markdown.">
+              <RichTextEditor rows={5} textareaClassName="font-mono text-meta" value={form.description} onChange={(v) => set({ description: v })} />
             </Field>
           </Row>
 

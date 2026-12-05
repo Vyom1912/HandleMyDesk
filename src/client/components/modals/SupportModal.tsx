@@ -5,7 +5,9 @@ import { api } from '../../services/api';
 import { OPEN_SUPPORT_EVENT } from '../../services/office';
 import { useApp } from '../../context/AppContext';
 import { Modal, useDirty } from '../ui/Modal';
-import { Field, inputClass, selectClass, textareaClass, Button, EmptyState } from '../ui/Field';
+import { Field, inputClass, selectClass, Button, EmptyState } from '../ui/Field';
+import { Markdown } from '../ui/Markdown';
+import { RichTextEditor } from '../ui/RichTextEditor';
 import { Tag, timeAgo, formatDateTime } from '../ui/Badges';
 import { CATEGORY_LABEL, CATEGORY_TONE } from '../owner/OwnerConsole';
 
@@ -139,7 +141,7 @@ export const SupportModal: React.FC = () => {
             <input data-autofocus required maxLength={200} className={inputClass} value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="In a few words" />
           </Field>
           <Field label="What happened?" required>
-            <textarea required rows={5} maxLength={5000} className={textareaClass} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} />
+            <RichTextEditor required rows={5} maxLength={5000} value={form.message} onChange={(v) => setForm({ ...form, message: v })} placeholder="Describe what happened, steps to reproduce…" />
           </Field>
         </form>
       ) : selected ? (
@@ -154,14 +156,16 @@ export const SupportModal: React.FC = () => {
           <ol className="space-y-3">
             {selected.messages.map((m) => (
               <li key={m.id} className={`max-w-[85%] ${m.from === 'customer' ? 'ml-auto' : ''}`}>
-                <div className={`px-3 py-2 rounded-lg text-sm whitespace-pre-wrap break-words ${m.from === 'customer' ? 'bg-accent-soft' : 'bg-subtle'}`}>{m.text}</div>
+                <div className={`px-3 py-2 rounded-lg text-sm ${m.from === 'customer' ? 'bg-accent-soft' : 'bg-subtle'}`}>
+                  <Markdown source={m.text} className="text-sm" />
+                </div>
                 <div className={`text-tiny text-fg-faint mt-0.5 ${m.from === 'customer' ? 'text-right' : ''}`}>
                   {m.from === 'customer' ? 'You' : m.name} · {formatDateTime(m.at)}
                 </div>
               </li>
             ))}
           </ol>
-          <textarea rows={3} className={textareaClass} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Add more details or answer HandleMyDesk…" aria-label="Reply" />
+          <RichTextEditor compact rows={3} value={reply} onChange={setReply} placeholder="Add more details or answer HandleMyDesk…" ariaLabel="Reply" />
           <div className="flex justify-end">
             <Button onClick={sendReply} disabled={busy || !reply.trim()}>
               Send

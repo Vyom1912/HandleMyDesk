@@ -4,7 +4,8 @@ import { Client } from '../../../types';
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
 import { Modal, useDirty } from '../ui/Modal';
-import { Field, inputClass, selectClass, textareaClass, Button, IconButton, SearchInput, toolbarSelectClass } from '../ui/Field';
+import { Field, inputClass, selectClass, Button, IconButton, SearchInput, toolbarSelectClass } from '../ui/Field';
+import { RichTextEditor } from '../ui/RichTextEditor';
 import { StatusBadge } from '../ui/Badges';
 import { PageShell } from '../layout/PageShell';
 
@@ -255,7 +256,7 @@ export const ClientsView: React.FC = () => {
             )}
           </div>
           <Field label="Notes">
-            <textarea rows={3} className={textareaClass} value={form.notes} onChange={(e) => set({ notes: e.target.value })} />
+            <RichTextEditor rows={3} value={form.notes} onChange={(v) => set({ notes: v })} placeholder="Key contacts, preferences, account notes…" />
           </Field>
         </form>
       </Modal>
