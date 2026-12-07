@@ -39,7 +39,7 @@ const NAV: Array<{ view: PageView; label: string; icon: React.ElementType }> = [
 
 const EXPANDED_KEY = (userId: string) => `handlemydesk_sidebar_expanded_${userId}`;
 const SIDEBAR_SORT_KEY = 'handlemydesk_sidebar_project_sort';
-type SidebarSort = 'name_asc' | 'name_desc' | 'newest' | 'oldest' | 'due' | 'updated';
+type SidebarSort = 'name_asc' | 'name_desc' | 'code_asc' | 'newest' | 'oldest' | 'due' | 'updated';
 
 function readExpanded(userId: string): string[] {
   try {
@@ -124,6 +124,7 @@ export const Sidebar: React.FC = () => {
   const canCreate = currentUser?.role === 'admin' || currentUser?.role === 'pm';
   const sortProjects = (a: Project, b: Project) => {
     if (projectSort === 'name_desc') return b.name.localeCompare(a.name);
+    if (projectSort === 'code_asc') return a.code.localeCompare(b.code);
     if (projectSort === 'newest') return b.createdAt.localeCompare(a.createdAt);
     if (projectSort === 'oldest') return a.createdAt.localeCompare(b.createdAt);
     if (projectSort === 'due') return a.targetDate.localeCompare(b.targetDate);
@@ -148,6 +149,7 @@ export const Sidebar: React.FC = () => {
             title={`${project.code} · ${project.name}`}
           >
             <StatusDot status={project.status} />
+            <span className="font-mono text-[10px] text-fg-faint shrink-0">{project.code}</span>
             <span className="truncate">{project.name}</span>
           </button>
           <button
@@ -358,6 +360,7 @@ export const Sidebar: React.FC = () => {
             >
               <option value="name_asc">A–Z</option>
               <option value="name_desc">Z–A</option>
+              <option value="code_asc">Code</option>
               <option value="newest">Newest</option>
               <option value="oldest">Oldest</option>
               <option value="due">Due soon</option>

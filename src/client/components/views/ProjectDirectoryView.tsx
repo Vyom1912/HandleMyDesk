@@ -9,7 +9,7 @@ import { ProjectPriority } from '../../../types';
 
 type Scope = 'all' | 'mine' | 'lead';
 type DateFilter = 'all' | 'overdue' | 'week' | 'month' | 'recent';
-type SortKey = 'name_asc' | 'name_desc' | 'due_asc' | 'due_desc' | 'start_desc' | 'priority' | 'progress' | 'updated';
+type SortKey = 'name_asc' | 'name_desc' | 'newest' | 'oldest' | 'code_asc' | 'code_desc' | 'due_asc' | 'due_desc' | 'priority' | 'progress' | 'updated';
 
 const PRIORITY_RANK: Record<ProjectPriority, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
 
@@ -65,9 +65,12 @@ export const ProjectDirectoryView: React.FC = () => {
       .filter((p) => !q || [p.name, p.code, p.clientName, p.category, p.leadName, p.description].some((v) => (v ?? '').toLowerCase().includes(q)))
       .sort((a, b) => {
         if (sort === 'name_desc') return b.name.localeCompare(a.name);
+        if (sort === 'newest') return b.createdAt.localeCompare(a.createdAt);
+        if (sort === 'oldest') return a.createdAt.localeCompare(b.createdAt);
+        if (sort === 'code_asc') return a.code.localeCompare(b.code);
+        if (sort === 'code_desc') return b.code.localeCompare(a.code);
         if (sort === 'due_asc') return a.targetDate.localeCompare(b.targetDate);
         if (sort === 'due_desc') return b.targetDate.localeCompare(a.targetDate);
-        if (sort === 'start_desc') return b.startDate.localeCompare(a.startDate);
         if (sort === 'priority') return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority];
         if (sort === 'progress') return b.completionPercentage - a.completionPercentage;
         if (sort === 'updated') return b.updatedAt.localeCompare(a.updatedAt);
@@ -94,14 +97,13 @@ export const ProjectDirectoryView: React.FC = () => {
   ]);
 
   const activeFilterCount =
-    (statusFilter !== 'open' ? 1 : 0) +
     (stageFilter !== 'all' ? 1 : 0) +
     (priorityFilter !== 'all' ? 1 : 0) +
     (clientFilter !== 'all' ? 1 : 0) +
     (categoryFilter !== 'all' ? 1 : 0) +
     (dateFilter !== 'all' ? 1 : 0);
 
-  const hasActiveFilters = !!search || activeFilterCount > 0 || favoritesOnly || scope !== 'all';
+  const hasActiveFilters = !!search || statusFilter !== 'open' || activeFilterCount > 0 || favoritesOnly || scope !== 'all';
 
   const resetFilters = () => {
     setSearch('');
@@ -153,6 +155,27 @@ export const ProjectDirectoryView: React.FC = () => {
             <Star size={14} fill={favoritesOnly ? 'currentColor' : 'none'} />
             Starred
           </button>
+          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`${toolbarSelectClass} flex-1 sm:flex-none`}>
+            <option value="open">Status: Active & on hold</option>
+            <option value="all">Status: All</option>
+            <option value="active">Status: Active</option>
+            <option value="on_hold">Status: On hold</option>
+            <option value="completed">Status: Completed</option>
+            {currentUser?.role !== 'member' && <option value="archived">Status: Archived</option>}
+          </select>
+          <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${toolbarSelectClass} flex-1 sm:flex-none sm:ml-auto`}>
+            <option value="name_asc">Sort: Name (A–Z)</option>
+            <option value="name_desc">Sort: Name (Z–A)</option>
+            <option value="newest">Sort: Newest</option>
+            <option value="oldest">Sort: Oldest</option>
+            <option value="code_asc">Sort: Code (A–Z)</option>
+            <option value="code_desc">Sort: Code (Z–A)</option>
+            <option value="due_asc">Sort: Due date (Earliest)</option>
+            <option value="due_desc">Sort: Due date (Latest)</option>
+            <option value="priority">Sort: Priority (Highest)</option>
+            <option value="progress">Sort: Progress</option>
+            <option value="updated">Sort: Last updated</option>
+          </select>
           <button
             type="button"
             onClick={() => setMobileFiltersOpen((o) => !o)}
@@ -162,29 +185,11 @@ export const ProjectDirectoryView: React.FC = () => {
             }`}
           >
             <SlidersHorizontal size={14} />
-            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+            More{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
           </button>
-          <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${toolbarSelectClass} flex-1 sm:flex-none sm:ml-auto`}>
-            <option value="name_asc">Sort: Name (A–Z)</option>
-            <option value="name_desc">Sort: Name (Z–A)</option>
-            <option value="due_asc">Sort: Due date (Earliest)</option>
-            <option value="due_desc">Sort: Due date (Latest)</option>
-            <option value="start_desc">Sort: Start date (Newest)</option>
-            <option value="priority">Sort: Priority (Highest)</option>
-            <option value="progress">Sort: Progress</option>
-            <option value="updated">Sort: Last updated</option>
-          </select>
         </div>
 
         <div className={`${mobileFiltersOpen ? 'grid grid-cols-2' : 'hidden'} sm:flex sm:flex-wrap items-center gap-2`}>
-          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={toolbarSelectClass}>
-            <option value="open">Status: Active & on hold</option>
-            <option value="all">Status: All</option>
-            <option value="active">Status: Active</option>
-            <option value="on_hold">Status: On hold</option>
-            <option value="completed">Status: Completed</option>
-            {currentUser?.role !== 'member' && <option value="archived">Status: Archived</option>}
-          </select>
           <select aria-label="Stage" value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className={toolbarSelectClass}>
             <option value="all">Stage: All</option>
             <option value="planning">Stage: Planning</option>
@@ -273,9 +278,14 @@ export const ProjectDirectoryView: React.FC = () => {
                     <Star size={14} fill={fav ? 'currentColor' : 'none'} />
                   </button>
                   <button onClick={() => openProject(p.id)} className="min-w-0 text-left">
-                    <span className="block text-sm font-medium text-fg truncate hover:underline underline-offset-2">{p.name}</span>
-                    <span className="block text-xs text-fg-faint truncate">
-                      <span className="font-mono">{p.code}</span> · {p.category}
+                    <span className="flex items-center gap-1.5 min-w-0">
+                      <span className="px-1.5 py-0.5 rounded bg-subtle border border-line font-mono text-[11px] leading-none text-fg-muted shrink-0">
+                        {p.code}
+                      </span>
+                      <span className="text-sm font-medium text-fg truncate hover:underline underline-offset-2">{p.name}</span>
+                    </span>
+                    <span className="block text-xs text-fg-faint truncate mt-0.5">
+                      {p.category}
                       <span className="lg:hidden"> · {p.clientName}</span>
                     </span>
                   </button>

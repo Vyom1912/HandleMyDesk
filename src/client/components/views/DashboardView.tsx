@@ -199,6 +199,7 @@ export const DashboardView: React.FC = () => {
                   <li key={p.id}>
                     <button onClick={() => openProject(p.id)} className="w-full flex items-center gap-2.5 h-9 px-2 rounded-md hover:bg-hover text-left">
                       <StatusDot status={p.status} />
+                      <span className="font-mono text-[11px] text-fg-faint shrink-0">{p.code}</span>
                       <span className="flex-1 min-w-0 text-sm text-fg truncate">{p.name}</span>
                       <span className="text-xs text-fg-faint tabular-nums">{p.completionPercentage}%</span>
                     </button>

@@ -154,6 +154,14 @@ export interface ProjectChatMessage {
   reactions?: Record<string, string[]>;
 }
 
+export interface DirectMessageAttachment {
+  name: string;
+  size: string;
+  mimeType: string;
+  storedName?: string;
+  downloadUrl: string;
+}
+
 export interface DirectMessage {
   id: string;
   senderId: string;
@@ -165,6 +173,7 @@ export interface DirectMessage {
   taskId?: string;
   projectId?: string;
   taskTitle?: string;
+  attachment?: DirectMessageAttachment;
 }
 
 export interface ProjectFile {

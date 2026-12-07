@@ -1793,8 +1793,94 @@ app.post(
   })
 );
 
-// 5. Files (real uploads, stored under data/uploads/<projectId>/)
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
+const dmUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, _file, cb) => {
+      const dir = path.join(tenantOf(req).uploadsDir, 'dm');
+      fs.mkdirSync(dir, { recursive: true });
+      cb(null, dir);
+    },
+    filename: (_req, file, cb) => cb(null, `${uuidv4()}${path.extname(file.originalname).slice(0, 12)}`),
+  }),
+  limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
+});
+
+app.post(
+  '/api/dm/:userId/upload',
+  authMiddleware,
+  keepTenant(dmUpload.single('file')),
+  route((req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const peerId = param(req, 'userId');
+    const peer = db.getData().users.find((u) => u.id === peerId);
+    if (!peer) throw new HttpError(404, 'Person not found');
+
+    const file = req.file;
+    if (!file) throw new HttpError(400, 'Choose a file to send');
+
+    const originalName = Buffer.from(file.originalname, 'latin1').toString('utf8').slice(0, 255);
+    const caption = text(req.body?.text, 'Message', 4000, false) ?? '';
+    const msgId = newId('dm');
+
+    const newMsg: DirectMessage = {
+      id: msgId,
+      senderId: user.id,
+      senderName: user.name,
+      senderAvatar: user.avatar,
+      recipientId: peerId,
+      text: caption,
+      timestamp: now(),
+      attachment: {
+        name: originalName,
+        size: formatBytes(file.size),
+        mimeType: file.mimetype || 'application/octet-stream',
+        storedName: file.filename,
+        downloadUrl: `/api/dm/files/${msgId}/download`,
+      },
+    };
+
+    db.getData().directMessages.push(newMsg);
+    db.save();
+
+    emitToUsers(peerId === user.id ? [user.id] : [user.id, peerId], {
+      type: 'direct-message',
+      message: newMsg,
+    });
+
+    if (peerId !== user.id) {
+      notify([peerId], user, {
+        title: `File from ${user.name}`,
+        message: caption ? `${originalName}: ${caption.slice(0, 80)}` : originalName,
+        type: 'info',
+        kind: 'mentions',
+      });
+    }
+
+    res.status(201).json(newMsg);
+  })
+);
+
+app.get(
+  '/api/dm/files/:msgId/download',
+  authMiddleware,
+  route((req: AuthenticatedRequest, res: Response) => {
+    const me = req.user!.id;
+    const msg = db.getData().directMessages.find((m) => m.id === param(req, 'msgId'));
+    if (!msg || !msg.attachment?.storedName) throw new HttpError(404, 'File not found');
+    if (msg.senderId !== me && msg.recipientId !== me) throw new HttpError(403, 'Not allowed');
+    const fullPath = path.join(currentTenant().uploadsDir, 'dm', path.basename(msg.attachment.storedName));
+    if (!fs.existsSync(fullPath)) throw new HttpError(404, 'Stored file is missing on the server');
+    if (req.query.inline === '1' && msg.attachment.mimeType.startsWith('image/')) {
+      res.type(msg.attachment.mimeType);
+      res.sendFile(fullPath);
+      return;
+    }
+    res.download(fullPath, msg.attachment.name);
+  })
+);
+
+// 5. Files (real uploads, stored under data/uploads/<projectId>/)
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, _file, cb) => {

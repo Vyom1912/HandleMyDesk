@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowUp, CheckSquare, ExternalLink, MessageSquare } from 'lucide-react';
+import { ArrowLeft, ArrowUp, CheckSquare, Download, ExternalLink, FileText, MessageSquare, Paperclip, X } from 'lucide-react';
 import { DirectMessage, Task, TaskPriority, User } from '../../../types';
-import { api } from '../../services/api';
+import { api, getStoredToken } from '../../services/api';
 import { useApp } from '../../context/AppContext';
 import { TopBar } from '../layout/PageShell';
 import { Avatar, Tag, timeAgo } from '../ui/Badges';
@@ -29,6 +29,56 @@ const dayLabel = (iso: string) => {
   return d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
 };
 
+async function downloadDmAttachment(url: string, filename: string) {
+  const token = getStoredToken();
+  const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+  if (!res.ok) throw new Error('Could not download file');
+  const blob = await res.blob();
+  const objUrl = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = objUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+}
+
+const DmImagePreview: React.FC<{ url: string; name: string }> = ({ url, name }) => {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    let objUrl: string | null = null;
+    const token = getStoredToken();
+    fetch(`${url}?inline=1`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((r) => (r.ok ? r.blob() : Promise.reject()))
+      .then((blob) => {
+        if (!active) return;
+        objUrl = URL.createObjectURL(blob);
+        setSrc(objUrl);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (objUrl) URL.revokeObjectURL(objUrl);
+    };
+  }, [url]);
+
+  if (!src) {
+    return <div className="w-56 h-36 rounded-lg bg-hover animate-pulse mb-1" aria-label={`Loading ${name}`} />;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => downloadDmAttachment(url, name).catch(() => {})}
+      className="block mb-1.5 rounded-lg overflow-hidden border border-line hover:opacity-95 transition-opacity"
+      title={`Download ${name}`}
+    >
+      <img src={src} alt={name} className="max-w-full max-h-64 object-contain bg-canvas" />
+    </button>
+  );
+};
+
 export const MessagesView: React.FC = () => {
   const { allEmployees, currentUser, projects, route, navigate, openProject, subscribe, showToast } = useApp();
   const initialPeerId = route.view === 'messages' ? route.userId : undefined;
@@ -39,6 +89,7 @@ export const MessagesView: React.FC = () => {
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [loadingMsgs, setLoadingMsgs] = useState(false);
   const [draft, setDraft] = useState('');
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [sending, setSending] = useState(false);
 
   // Assign To-Do modal state
@@ -51,6 +102,7 @@ export const MessagesView: React.FC = () => {
   const [todoSaving, setTodoSaving] = useState(false);
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync URL param if navigated from TeamView / notification
   useEffect(() => {
@@ -139,15 +191,26 @@ export const MessagesView: React.FC = () => {
 
   const send = async () => {
     const text = draft.trim();
-    if (!text || !selectedPeerId || sending) return;
+    if ((!text && !pendingFile) || !selectedPeerId || sending) return;
     setSending(true);
+    const fileToSend = pendingFile;
     setDraft('');
+    setPendingFile(null);
     try {
-      const msg = await api.post<DirectMessage>(`/api/dm/${selectedPeerId}`, { text });
+      let msg: DirectMessage;
+      if (fileToSend) {
+        const form = new FormData();
+        form.append('file', fileToSend);
+        if (text) form.append('text', text);
+        msg = await api.upload<DirectMessage>(`/api/dm/${selectedPeerId}/upload`, form);
+      } else {
+        msg = await api.post<DirectMessage>(`/api/dm/${selectedPeerId}`, { text });
+      }
       setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
       setConversations((prev) => [{ peerId: selectedPeerId, lastMessage: msg }, ...prev.filter((c) => c.peerId !== selectedPeerId)]);
     } catch (err: any) {
       setDraft(text);
+      if (fileToSend) setPendingFile(fileToSend);
       showToast(err.message || 'Could not send message', 'error');
     } finally {
       setSending(false);
@@ -240,7 +303,7 @@ export const MessagesView: React.FC = () => {
                           {last ? (
                             <>
                               {last.senderId === currentUser?.id ? 'You: ' : ''}
-                              {last.taskTitle ? `To-do: ${last.taskTitle}` : last.text}
+                              {last.taskTitle ? `To-do: ${last.taskTitle}` : last.attachment ? `File: ${last.attachment.name}` : last.text}
                             </>
                           ) : (
                             person.title || person.department
@@ -298,8 +361,8 @@ export const MessagesView: React.FC = () => {
                 )}
               </div>
 
-              {/* Message thread */}
-              <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-2">
+              {/* Message thread (WhatsApp-style left/right bubbles) */}
+              <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 sm:px-5 py-4 space-y-1.5">
                 {loadingMsgs ? (
                   <p className="text-sm text-fg-faint text-center py-8">Loading messages…</p>
                 ) : messages.length === 0 ? (
@@ -315,38 +378,63 @@ export const MessagesView: React.FC = () => {
                     return (
                       <React.Fragment key={msg.id}>
                         {showDay && (
-                          <div className="flex items-center gap-3 py-2 text-xs text-fg-faint">
-                            <span className="flex-1 h-px bg-line" />
-                            <span>{dayLabel(msg.timestamp)}</span>
-                            <span className="flex-1 h-px bg-line" />
+                          <div className="flex items-center justify-center py-3">
+                            <span className="px-3 py-0.5 rounded-full bg-subtle border border-line text-xs text-fg-faint">
+                              {dayLabel(msg.timestamp)}
+                            </span>
                           </div>
                         )}
-                        <div className={`flex items-start gap-2.5 ${grouped ? 'pt-0' : 'pt-2'}`}>
-                          {grouped ? (
-                            <span className="w-7 shrink-0" aria-hidden="true" />
-                          ) : (
-                            <Avatar src={msg.senderAvatar} name={msg.senderName} size={28} />
+                        <div className={`flex items-end gap-2 ${isMe ? 'justify-end' : 'justify-start'} ${grouped ? 'mt-0.5' : 'mt-2.5'}`}>
+                          {!isMe && (
+                            <div className="w-7 shrink-0">
+                              {!grouped && <Avatar src={msg.senderAvatar} name={msg.senderName} size={28} />}
+                            </div>
                           )}
-                          <div className="flex-1 min-w-0">
-                            {!grouped && (
-                              <div className="flex flex-wrap items-baseline gap-x-2">
-                                <span className="text-sm font-semibold text-fg">{isMe ? 'You' : msg.senderName}</span>
-                                <time className="text-xs text-fg-faint" dateTime={msg.timestamp}>
-                                  {new Date(msg.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
-                                </time>
-                              </div>
+                          <div
+                            className={`max-w-[82%] sm:max-w-[70%] px-3.5 py-2 shadow-xs ${
+                              isMe
+                                ? 'bg-accent-soft text-fg border border-accent/25 rounded-2xl rounded-br-sm'
+                                : 'bg-subtle text-fg border border-line rounded-2xl rounded-bl-sm'
+                            }`}
+                          >
+                            {msg.attachment && (
+                              msg.attachment.mimeType.startsWith('image/') ? (
+                                <DmImagePreview url={msg.attachment.downloadUrl} name={msg.attachment.name} />
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => downloadDmAttachment(msg.attachment!.downloadUrl, msg.attachment!.name).catch((err) => showToast(err.message, 'error'))}
+                                  className="mb-1.5 w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl border border-line bg-surface hover:bg-hover text-left transition-colors"
+                                >
+                                  <span className="flex items-center gap-2 min-w-0">
+                                    <FileText size={16} className="text-accent-ink shrink-0" />
+                                    <span className="min-w-0">
+                                      <span className="block text-xs font-medium text-fg truncate">{msg.attachment.name}</span>
+                                      <span className="block text-[10px] text-fg-faint">{msg.attachment.size}</span>
+                                    </span>
+                                  </span>
+                                  <Download size={14} className="text-fg-muted shrink-0" />
+                                </button>
+                              )
                             )}
-                            <Markdown source={msg.text} className="text-sm" />
+                            {msg.text && <Markdown source={msg.text} className="text-sm leading-relaxed" />}
                             {msg.taskId && msg.projectId && (
                               <button
                                 onClick={() => openProject(msg.projectId!, 'tasks', msg.taskId)}
-                                className="mt-1.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-md border border-line bg-subtle hover:bg-hover text-xs font-medium text-fg transition-colors"
+                                className="mt-2 w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-hover text-xs font-medium text-fg transition-colors"
                               >
-                                <CheckSquare size={13} className="text-accent-ink" />
-                                <span>{msg.taskTitle || 'Open to-do'}</span>
-                                <ExternalLink size={12} className="text-fg-faint" />
+                                <span className="flex items-center gap-1.5 min-w-0">
+                                  <CheckSquare size={13} className="text-accent-ink shrink-0" />
+                                  <span className="truncate">{msg.taskTitle || 'Open to-do'}</span>
+                                </span>
+                                <ExternalLink size={12} className="text-fg-faint shrink-0" />
                               </button>
                             )}
+                            <div className={`text-[10px] text-fg-faint mt-1 ${isMe ? 'text-right' : 'text-left'}`}>
+                              <time dateTime={msg.timestamp}>
+                                {new Date(msg.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                              </time>
+                            </div>
                           </div>
                         </div>
                       </React.Fragment>
@@ -355,43 +443,79 @@ export const MessagesView: React.FC = () => {
                 )}
               </div>
 
-              {/* Composer */}
+              {/* Clean WhatsApp-style text + file composer */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
                   send();
                 }}
-                className="p-3 border-t border-line"
+                className="p-3 border-t border-line bg-canvas space-y-2"
               >
+                {pendingFile && (
+                  <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-subtle border border-line text-xs">
+                    <span className="flex items-center gap-2 min-w-0">
+                      <FileText size={14} className="text-accent-ink shrink-0" />
+                      <span className="truncate font-medium text-fg">{pendingFile.name}</span>
+                      <span className="text-fg-faint shrink-0">({(pendingFile.size / 1024).toFixed(0)} KB)</span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPendingFile(null)}
+                      className="w-6 h-6 flex items-center justify-center rounded-full text-fg-muted hover:text-fg hover:bg-hover shrink-0"
+                      aria-label="Remove attachment"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
                 <div className="flex items-end gap-2">
-                  <RichTextEditor
-                    compact
-                    allowPreview={false}
-                    rows={2}
-                    placeholder={`Message ${selectedPeer.name}…`}
-                    value={draft}
-                    maxLength={4000}
-                    onChange={setDraft}
-                    ariaLabel={`Message ${selectedPeer.name}`}
-                    className="flex-1"
-                    textareaClassName="max-h-32"
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        send();
-                      }
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) setPendingFile(f);
+                      e.target.value = '';
                     }}
                   />
                   <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={sending}
+                    className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full border border-line-strong bg-surface text-fg-muted hover:text-fg hover:bg-hover transition-colors"
+                    aria-label="Attach file or image"
+                    title="Attach image or document"
+                  >
+                    <Paperclip size={17} />
+                  </button>
+                  <div className="flex-1 flex items-center rounded-2xl border border-line-strong bg-surface px-3.5 py-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15">
+                    <textarea
+                      rows={1}
+                      placeholder={pendingFile ? 'Add a caption (optional)…' : `Message ${selectedPeer.name}…`}
+                      value={draft}
+                      maxLength={4000}
+                      onChange={(e) => setDraft(e.target.value)}
+                      aria-label={`Message ${selectedPeer.name}`}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          send();
+                        }
+                      }}
+                      className="w-full resize-none max-h-32 bg-transparent text-base pointer-fine:text-sm text-fg placeholder:text-fg-faint focus:outline-none leading-relaxed [field-sizing:content]"
+                    />
+                  </div>
+                  <button
                     type="submit"
-                    disabled={!draft.trim() || sending}
-                    className="w-9 h-9 shrink-0 flex items-center justify-center rounded-md bg-accent hover:bg-accent-hover disabled:bg-hover disabled:text-fg-faint text-on-accent transition-colors"
+                    disabled={(!draft.trim() && !pendingFile) || sending}
+                    className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-accent hover:bg-accent-hover disabled:bg-hover disabled:text-fg-faint text-on-accent transition-colors"
                     aria-label="Send message"
                   >
-                    <ArrowUp size={16} />
+                    <ArrowUp size={18} />
                   </button>
                 </div>
-                <p className="touch-hidden text-xs text-fg-faint mt-1.5 px-1">Enter to send · Shift+Enter for a new line</p>
+                <p className="touch-hidden text-xs text-fg-faint px-2">Enter to send · Shift+Enter for a new line · Attach up to 25 MB</p>
               </form>
             </>
           )}
