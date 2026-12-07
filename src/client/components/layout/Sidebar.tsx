@@ -8,6 +8,7 @@ import {
   Users,
   Search,
   Plus,
+  ChevronDown,
   ChevronRight,
   ChevronsLeft,
   Star,
@@ -39,6 +40,7 @@ const NAV: Array<{ view: PageView; label: string; icon: React.ElementType }> = [
 
 const EXPANDED_KEY = (userId: string) => `handlemydesk_sidebar_expanded_${userId}`;
 const SIDEBAR_SORT_KEY = 'handlemydesk_sidebar_project_sort';
+const SIDEBAR_PROJECTS_OPEN_KEY = 'handlemydesk_sidebar_projects_open';
 type SidebarSort = 'name_asc' | 'name_desc' | 'code_asc' | 'newest' | 'oldest' | 'due' | 'updated';
 
 function readExpanded(userId: string): string[] {
@@ -81,6 +83,13 @@ export const Sidebar: React.FC = () => {
 
   const [expanded, setExpanded] = useState<string[]>(() => readExpanded(currentUser?.id ?? ''));
   const [showClosed, setShowClosed] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_PROJECTS_OPEN_KEY) !== 'false';
+    } catch {
+      return true;
+    }
+  });
   const [projectSort, setProjectSort] = useState<SidebarSort>(() => {
     try {
       return (localStorage.getItem(SIDEBAR_SORT_KEY) as SidebarSort) || 'name_asc';
@@ -341,7 +350,24 @@ export const Sidebar: React.FC = () => {
         )}
 
         {groupLabel(
-          'Projects',
+          <button
+            type="button"
+            onClick={() => {
+              const next = !projectsOpen;
+              setProjectsOpen(next);
+              try {
+                localStorage.setItem(SIDEBAR_PROJECTS_OPEN_KEY, String(next));
+              } catch {
+                // Storage unavailable
+              }
+            }}
+            aria-expanded={projectsOpen}
+            className="inline-flex items-center gap-1 hover:text-fg transition-colors"
+            title={projectsOpen ? 'Collapse projects' : 'Expand projects'}
+          >
+            <ChevronDown size={13} className={`transition-transform duration-200 ${projectsOpen ? '' : '-rotate-90'}`} />
+            <span>Projects</span>
+          </button>,
           <div className="flex items-center gap-1">
             <select
               aria-label="Sort sidebar projects"
@@ -378,17 +404,25 @@ export const Sidebar: React.FC = () => {
             )}
           </div>
         )}
-        {openProjects.length === 0 ? (
-          <p className="px-2 py-1 text-meta text-fg-faint leading-snug">
-            {canCreate ? 'No active projects yet. Use + to create one.' : "You're not on any active project yet. When a project manager adds you, it appears here."}
-          </p>
-        ) : (
-          <ul className="space-y-px">
-            {openProjects.map((p) => (
-              renderProjectRow(p, '')
-            ))}
-          </ul>
-        )}
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            projectsOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+        >
+          <div className="overflow-hidden">
+            {openProjects.length === 0 ? (
+              <p className="px-2 py-1 text-meta text-fg-faint leading-snug">
+                {canCreate ? 'No active projects yet. Use + to create one.' : "You're not on any active project yet. When a project manager adds you, it appears here."}
+              </p>
+            ) : (
+              <ul className="space-y-px">
+                {openProjects.map((p) => (
+                  renderProjectRow(p, '')
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
 
         {closedProjects.length > 0 && (
           <>

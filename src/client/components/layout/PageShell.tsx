@@ -1,21 +1,38 @@
 import React from 'react';
 import { ChevronsRight, Menu, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
+import { useOffice } from '../../services/office';
+import { BrandMark } from '../ui/BrandMark';
+import { Avatar } from '../ui/Badges';
 
-/** Thin top bar shared by every page: mobile menu, sidebar toggle, breadcrumb trail and page actions. */
+/** Top bar shared by every page: branded mobile app bar + desktop breadcrumb trail & page actions. */
 export const TopBar: React.FC<{ crumbs: React.ReactNode[]; actions?: React.ReactNode }> = ({ crumbs, actions }) => {
-  const { sidebarCollapsed, setSidebarCollapsed, setMobileNavOpen, setIsProjectPickerOpen } = useApp();
+  const office = useOffice();
+  const { currentUser, sidebarCollapsed, setSidebarCollapsed, setMobileNavOpen, setIsProjectPickerOpen, setIsAccountOpen, navigate } = useApp();
   return (
-    <div className="h-12 pointer-fine:h-11 shrink-0 flex items-center justify-between gap-2 px-3 border-b border-line bg-canvas">
-      <div className="flex items-center gap-1.5 min-w-0">
+    <header className="h-13 pointer-fine:h-11 shrink-0 flex items-center justify-between gap-2 px-3 border-b border-line bg-canvas/95 backdrop-blur">
+      <div className="flex items-center gap-2 min-w-0">
         <button
           onClick={() => setMobileNavOpen(true)}
-          className="lg:hidden w-9 h-9 flex items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg shrink-0"
+          className="lg:hidden w-9 h-9 flex items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg shrink-0"
           aria-label="Open navigation menu"
           title="Menu"
         >
           <Menu size={18} />
         </button>
+
+        {/* Mobile branded header */}
+        <button
+          onClick={() => navigate({ view: 'home' })}
+          className="lg:hidden flex items-center gap-2 min-w-0 text-left"
+          aria-label="Go to Home"
+        >
+          <BrandMark brand={office} size="sm" />
+          <span className="text-sm font-semibold tracking-tight text-fg truncate">
+            {office?.name ?? 'HandleMyDesk'}
+          </span>
+        </button>
+
         {sidebarCollapsed && (
           <button
             onClick={() => setSidebarCollapsed(false)}
@@ -26,7 +43,7 @@ export const TopBar: React.FC<{ crumbs: React.ReactNode[]; actions?: React.React
             <ChevronsRight size={16} />
           </button>
         )}
-        <nav aria-label="Breadcrumb" className="min-w-0">
+        <nav aria-label="Breadcrumb" className="hidden lg:block min-w-0">
           <ol className="flex items-center gap-1 text-sm min-w-0">
             {crumbs.map((c, i) => (
               // Only the last crumb (usually a long name) shortens; earlier ones stay readable
@@ -44,16 +61,26 @@ export const TopBar: React.FC<{ crumbs: React.ReactNode[]; actions?: React.React
       </div>
       <div className="flex items-center gap-1 shrink-0">
         {actions}
-        {/* Phones: search lives up here (the bottom bar has Home, tasks, projects, alerts, menu) */}
         <button
           onClick={() => setIsProjectPickerOpen(true)}
-          className="lg:hidden w-10 h-10 flex items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg"
+          className="lg:hidden w-9 h-9 flex items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg"
           aria-label="Search"
+          title="Search"
         >
           <Search size={18} />
         </button>
+        {currentUser && (
+          <button
+            onClick={() => setIsAccountOpen(true)}
+            className="lg:hidden w-9 h-9 flex items-center justify-center rounded-full hover:bg-hover"
+            aria-label="Account"
+            title={currentUser.name}
+          >
+            <Avatar src={currentUser.avatar} name={currentUser.name} size={26} />
+          </button>
+        )}
       </div>
-    </div>
+    </header>
   );
 };
 
