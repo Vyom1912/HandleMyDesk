@@ -1,12 +1,14 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
 
-# Runtime data: database, uploaded files and the dev token-signing secret
-data/*.db
-data/*.db-*
-data/db.json*
-data/uploads/
-data/backups/
-data/.jwt-secret
-data/server.lock
+# Runtime data: databases, platform.json, uploads, backups, and local secrets
+data/
+
+# Logs and OS/editor files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db

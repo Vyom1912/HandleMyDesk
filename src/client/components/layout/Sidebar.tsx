@@ -17,14 +17,7 @@ import {
   LogOut,
   UserCircle2,
   ChevronsUpDown,
-  LayoutList,
-  SquareKanban,
-  CalendarDays,
-  FileText,
-  BookText,
   MessageSquare,
-  Milestone,
-  Link2,
   Shield,
   Keyboard,
   LifeBuoy,
@@ -32,31 +25,21 @@ import {
 import { useOffice, openSupport } from '../../services/office';
 import { BrandMark } from '../ui/BrandMark';
 import { useApp, PageView, ThemePreference } from '../../context/AppContext';
-import { Project, ProjectSection } from '../../../types';
+import { Project } from '../../../types';
 import { Avatar, StatusDot } from '../ui/Badges';
 
 const NAV: Array<{ view: PageView; label: string; icon: React.ElementType }> = [
   { view: 'home', label: 'Home', icon: Home },
   { view: 'tasks', label: 'My tasks', icon: CheckSquare },
   { view: 'projects', label: 'All projects', icon: FolderKanban },
+  { view: 'messages', label: 'Messages', icon: MessageSquare },
   { view: 'clients', label: 'Clients', icon: Building2 },
   { view: 'team', label: 'Team', icon: Users },
 ];
 
-// The sections most people jump between; the rest are one click away in the project header
-const QUICK_SECTIONS: Array<{ id: ProjectSection; label: string; icon: React.ElementType }> = [
-  { id: 'overview', label: 'Overview', icon: LayoutList },
-  { id: 'tasks', label: 'Tasks', icon: CheckSquare },
-  { id: 'kanban', label: 'Board', icon: SquareKanban },
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-  { id: 'timeline', label: 'Milestones', icon: Milestone },
-  { id: 'files', label: 'Files', icon: FileText },
-  { id: 'notes', label: 'Notes', icon: BookText },
-  { id: 'links', label: 'Links', icon: Link2 },
-  { id: 'chat', label: 'Chat', icon: MessageSquare },
-];
-
 const EXPANDED_KEY = (userId: string) => `handlemydesk_sidebar_expanded_${userId}`;
+const SIDEBAR_SORT_KEY = 'handlemydesk_sidebar_project_sort';
+type SidebarSort = 'name_asc' | 'name_desc' | 'newest' | 'oldest' | 'due' | 'updated';
 
 function readExpanded(userId: string): string[] {
   try {
@@ -98,6 +81,13 @@ export const Sidebar: React.FC = () => {
 
   const [expanded, setExpanded] = useState<string[]>(() => readExpanded(currentUser?.id ?? ''));
   const [showClosed, setShowClosed] = useState(false);
+  const [projectSort, setProjectSort] = useState<SidebarSort>(() => {
+    try {
+      return (localStorage.getItem(SIDEBAR_SORT_KEY) as SidebarSort) || 'name_asc';
+    } catch {
+      return 'name_asc';
+    }
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -132,28 +122,31 @@ export const Sidebar: React.FC = () => {
   const toggleExpanded = (id: string) => setExpanded((e) => (e.includes(id) ? e.filter((x) => x !== id) : [...e, id]));
 
   const canCreate = currentUser?.role === 'admin' || currentUser?.role === 'pm';
-  const byName = (a: Project, b: Project) => a.name.localeCompare(b.name);
+  const sortProjects = (a: Project, b: Project) => {
+    if (projectSort === 'name_desc') return b.name.localeCompare(a.name);
+    if (projectSort === 'newest') return b.createdAt.localeCompare(a.createdAt);
+    if (projectSort === 'oldest') return a.createdAt.localeCompare(b.createdAt);
+    if (projectSort === 'due') return a.targetDate.localeCompare(b.targetDate);
+    if (projectSort === 'updated') return b.updatedAt.localeCompare(a.updatedAt);
+    return a.name.localeCompare(b.name);
+  };
   const favorites = favoriteIds.map((id) => projects.find((p) => p.id === id)).filter((p): p is Project => !!p);
-  const openProjects = projects.filter((p) => p.status === 'active' || p.status === 'on_hold').sort(byName);
-  const closedProjects = projects.filter((p) => p.status === 'completed' || p.status === 'archived').sort(byName);
+  const openProjects = projects.filter((p) => p.status === 'active' || p.status === 'on_hold').sort(sortProjects);
+  const closedProjects = projects.filter((p) => p.status === 'completed' || p.status === 'archived').sort(sortProjects);
 
   const renderProjectRow = (project: Project, keyPrefix: string) => {
-    const isOpen = expanded.includes(`${keyPrefix}${project.id}`);
     const isActive = activeProjectId === project.id;
     const isFavorite = favoriteIds.includes(project.id);
-    const expandKey = `${keyPrefix}${project.id}`;
+    const key = `${keyPrefix}${project.id}`;
     return (
-      <li key={expandKey}>
-        <div className={`${rowBase} pl-1 pr-1 ${isActive && route.view === 'project' && route.section === 'overview' ? rowActive : isActive ? 'text-fg' : rowIdle}`}>
+      <li key={key}>
+        <div className={`${rowBase} pr-1 ${isActive ? rowActive : rowIdle}`}>
           <button
-            onClick={() => toggleExpanded(expandKey)}
-            className="w-8 h-8 pointer-fine:w-5 pointer-fine:h-5 shrink-0 flex items-center justify-center rounded text-fg-faint hover:bg-selected"
-            aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${project.name}`}
-            aria-expanded={isOpen}
+            onClick={() => openProject(project.id)}
+            className="flex-1 flex items-center gap-2 min-w-0 h-full"
+            aria-current={isActive ? 'page' : undefined}
+            title={`${project.code} · ${project.name}`}
           >
-            <ChevronRight size={13} className={`transition-transform ${isOpen ? 'rotate-90' : ''}`} />
-          </button>
-          <button onClick={() => openProject(project.id, 'overview')} className="flex-1 flex items-center gap-2 min-w-0 h-full" aria-current={isActive ? 'page' : undefined} title={`${project.code} · ${project.name}`}>
             <StatusDot status={project.status} />
             <span className="truncate">{project.name}</span>
           </button>
@@ -166,21 +159,6 @@ export const Sidebar: React.FC = () => {
             <Star size={12} fill={isFavorite ? 'currentColor' : 'none'} />
           </button>
         </div>
-        {isOpen && (
-          <ul className="ml-[18px] pl-2 border-l border-line my-0.5 space-y-px">
-            {QUICK_SECTIONS.map((s) => {
-              const sectionActive = isActive && route.view === 'project' && route.section === s.id;
-              return (
-                <li key={s.id}>
-                  <button onClick={() => openProject(project.id, s.id)} className={`${rowBase} h-9 pointer-fine:h-[26px] text-sm pointer-fine:text-meta ${sectionActive ? rowActive : rowIdle}`} aria-current={sectionActive ? 'page' : undefined}>
-                    <s.icon size={13} className="shrink-0 opacity-70" />
-                    {s.label}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
       </li>
     );
   };
@@ -362,7 +340,30 @@ export const Sidebar: React.FC = () => {
 
         {groupLabel(
           'Projects',
-          canCreate && (
+          <div className="flex items-center gap-1">
+            <select
+              aria-label="Sort sidebar projects"
+              value={projectSort}
+              onChange={(e) => {
+                const next = e.target.value as SidebarSort;
+                setProjectSort(next);
+                try {
+                  localStorage.setItem(SIDEBAR_SORT_KEY, next);
+                } catch {
+                  // Storage unavailable
+                }
+              }}
+              className="h-6 px-1 rounded bg-transparent text-[11px] text-fg-faint hover:text-fg hover:bg-hover focus:outline-none cursor-pointer"
+              title="Sort projects"
+            >
+              <option value="name_asc">A–Z</option>
+              <option value="name_desc">Z–A</option>
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="due">Due soon</option>
+              <option value="updated">Updated</option>
+            </select>
+            {canCreate && (
               <button
                 onClick={() => setIsCreateProjectOpen(true)}
                 className="w-8 h-8 pointer-fine:w-5 pointer-fine:h-5 flex items-center justify-center rounded text-fg-faint hover:bg-hover hover:text-fg"
@@ -371,7 +372,8 @@ export const Sidebar: React.FC = () => {
               >
                 <Plus size={14} />
               </button>
-          )
+            )}
+          </div>
         )}
         {openProjects.length === 0 ? (
           <p className="px-2 py-1 text-meta text-fg-faint leading-snug">

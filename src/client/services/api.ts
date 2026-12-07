@@ -56,8 +56,7 @@ export function enterOfficeAsSupport(officeToken: string) {
     // Storage unavailable: the owner signs in again afterwards
   }
   setStoredToken(officeToken);
-  window.location.hash = '#/';
-  window.location.reload();
+  window.location.assign('/');
 }
 
 /** Inside an office as support → back to the owner console. */
@@ -70,8 +69,7 @@ export function returnToOwnerConsole() {
     // Storage unavailable
   }
   setStoredToken(owner);
-  window.location.hash = '#/';
-  window.location.reload();
+  window.location.assign('/');
 }
 
 // Fired when the server rejects our token, so the app can return to the sign-in screen

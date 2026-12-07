@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Star, Link as LinkIcon, AlertCircle, FileText } from 'lucide-react';
+import { Star, Link as LinkIcon, AlertCircle, FileText, ExternalLink } from 'lucide-react';
 import {
   Project,
   Task,
@@ -297,6 +297,24 @@ export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId })
   const Section = SECTION_COMPONENTS[activeSection];
   const isFavorite = favoriteIds.includes(projectId);
 
+  const primaryLink = (() => {
+    const valid = links.filter((l) => /^https?:\/\//i.test(l.url));
+    for (const cat of ['live', 'domain', 'staging', 'repository'] as const) {
+      const hit = valid.find((l) => l.category === cat);
+      if (hit) return hit;
+    }
+    return valid[0] ?? null;
+  })();
+
+  const primaryLinkHost = (() => {
+    if (!primaryLink) return '';
+    try {
+      return new URL(primaryLink.url).hostname.replace(/^www\./, '');
+    } catch {
+      return primaryLink.title;
+    }
+  })();
+
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -348,38 +366,27 @@ export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId })
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <h1 className="text-xl sm:text-[28px] leading-tight font-semibold tracking-tight text-fg">{project.name}</h1>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={project.status} />
                 <PriorityBadge priority={project.priority} />
+                {primaryLink && (
+                  <a
+                    href={primaryLink.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={`${primaryLink.title} (${primaryLink.url})`}
+                    className="inline-flex items-center gap-1.5 h-6 px-2.5 rounded-full border border-line-strong bg-subtle hover:bg-hover text-xs font-medium text-accent-ink transition-colors max-w-[200px]"
+                  >
+                    <ExternalLink size={11} className="shrink-0" />
+                    <span className="truncate">{primaryLink.category === 'live' ? 'Live' : primaryLink.category === 'staging' ? 'Staging' : primaryLinkHost}</span>
+                  </a>
+                )}
               </div>
             </div>
 
-            {/* Section tabs: a short bar with "More" on phones, the full row from tablet width */}
+            {/* Unified GitHub-style project navbar across mobile & desktop */}
             <div className="mt-4 sm:mt-5">
               <MobileSectionBar sections={sections} active={activeSection} onOpen={(id) => openProject(projectId, id)} onCopyLink={copyLink} />
-            </div>
-            <div className="hidden md:block mt-0 -mx-1 border-b border-line">
-              <nav aria-label="Project sections" className="flex items-center overflow-x-auto no-scrollbar">
-                {sections.map((s) => {
-                  const active = activeSection === s.id;
-                  return (
-                    <button
-                      key={s.id}
-                      onClick={() => openProject(projectId, s.id)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`relative shrink-0 h-11 pointer-fine:h-9 px-2.5 mx-0.5 text-body pointer-fine:text-sm whitespace-nowrap transition-colors ${
-                        active ? 'text-fg font-medium' : 'text-fg-muted hover:text-fg'
-                      }`}
-                    >
-                      <span className={`inline-flex items-center gap-1.5 px-1 py-0.5 rounded ${active ? '' : 'hover:bg-hover'}`}>
-                        {s.label}
-                        {s.count !== undefined && s.count > 0 && <span className="text-xs text-fg-faint tabular-nums">{s.count}</span>}
-                      </span>
-                      {active && <span aria-hidden="true" className="absolute left-2 right-2 -bottom-px h-0.5 bg-fg rounded-full" />}
-                    </button>
-                  );
-                })}
-              </nav>
             </div>
           </div>
 

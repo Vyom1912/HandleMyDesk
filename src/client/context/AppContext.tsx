@@ -24,8 +24,10 @@ export type { ThemePreference } from '../services/appearance';
 import { ThemePreference, applyTheme, storedTheme, saveTheme } from '../services/appearance';
 import { forgetOffice } from '../services/office';
 import { pendingDeletes } from '../services/undo';
-export type PageView = 'home' | 'tasks' | 'projects' | 'clients' | 'team' | 'admin';
-export type Route = { view: PageView } | { view: 'project'; projectId: string; section: ProjectSection; taskId?: string };
+export type PageView = 'home' | 'tasks' | 'projects' | 'messages' | 'clients' | 'team' | 'admin';
+export type Route =
+  | { view: PageView; userId?: string }
+  | { view: 'project'; projectId: string; section: ProjectSection; taskId?: string };
 
 export const PROJECT_SECTIONS: ProjectSection[] = [
   'overview',
@@ -44,28 +46,43 @@ export const PROJECT_SECTIONS: ProjectSection[] = [
   'report',
 ];
 
-// URL hash <-> route. Hash routing keeps back/forward and shareable links working without server config.
-const PAGE_PATHS: Record<PageView, string> = { home: '', tasks: 'tasks', projects: 'projects', clients: 'clients', team: 'team', admin: 'admin' };
+// URL path <-> route. Clean history routing (with automatic fallback for legacy #/... links).
+const PAGE_PATHS: Record<PageView, string> = { home: '', tasks: 'tasks', projects: 'projects', messages: 'messages', clients: 'clients', team: 'team', admin: 'admin' };
 // The server stores the last view using the original tab ids
-const PAGE_TO_TAB: Record<PageView, string> = { home: 'dashboard', tasks: 'tasks', projects: 'directory', clients: 'clients', team: 'team', admin: 'admin' };
+const PAGE_TO_TAB: Record<PageView, string> = { home: 'dashboard', tasks: 'tasks', projects: 'directory', messages: 'messages', clients: 'clients', team: 'team', admin: 'admin' };
 
-export function routeToHash(route: Route): string {
+export function routeToPath(route: Route): string {
   if (route.view === 'project') {
-    if (route.taskId) return `#/p/${route.projectId}/${route.section}/${route.taskId}`;
-    return `#/p/${route.projectId}${route.section === 'overview' ? '' : `/${route.section}`}`;
+    if (route.taskId) return `/p/${encodeURIComponent(route.projectId)}/${route.section}/${encodeURIComponent(route.taskId)}`;
+    return `/p/${encodeURIComponent(route.projectId)}${route.section === 'overview' ? '' : `/${route.section}`}`;
   }
-  return `#/${PAGE_PATHS[route.view]}`;
+  if (route.view === 'messages' && route.userId) {
+    return `/messages/${encodeURIComponent(route.userId)}`;
+  }
+  return `/${PAGE_PATHS[route.view]}`;
 }
 
-function parseHash(hash: string): Route {
-  const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+function parsePath(pathname: string): Route {
+  const parts = pathname.replace(/^\/+/, '').split('/').filter(Boolean);
   if (parts[0] === 'p' && parts[1]) {
     const section = PROJECT_SECTIONS.includes(parts[2] as ProjectSection) ? (parts[2] as ProjectSection) : 'overview';
     const taskId = parts[3] ? decodeURIComponent(parts[3]) : undefined;
     return { view: 'project', projectId: decodeURIComponent(parts[1]), section, taskId };
   }
+  if (parts[0] === 'messages') {
+    return { view: 'messages', userId: parts[1] ? decodeURIComponent(parts[1]) : undefined };
+  }
   const page = (Object.keys(PAGE_PATHS) as PageView[]).find((p) => PAGE_PATHS[p] === (parts[0] ?? ''));
   return { view: page ?? 'home' };
+}
+
+function getCurrentPath(): string {
+  if (window.location.hash.startsWith('#/')) {
+    const clean = window.location.hash.slice(1);
+    window.history.replaceState(null, '', `${clean}${window.location.search}`);
+    return clean;
+  }
+  return window.location.pathname;
 }
 
 function tabToRoute(tabId: string): Route {
@@ -190,7 +207,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setHasMoreNotifications(page.hasMore);
     setUnreadCount(page.unreadCount);
   };
-  const [route, setRoute] = useState<Route>(() => parseHash(window.location.hash));
+  const [route, setRoute] = useState<Route>(() => parsePath(getCurrentPath()));
   const [theme, setThemeState] = useState<ThemePreference>(storedTheme);
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(() => store.get(SIDEBAR_KEY) === 'collapsed');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -318,9 +335,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setProjects(projectsRes);
 
       // No link in the address bar: resume where this person left off
-      if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#/') {
+      if (window.location.pathname === '/' || window.location.pathname === '') {
         const resume = tabToRoute(wsRes.workspace.activeTabId || 'dashboard');
-        window.history.replaceState(null, '', routeToHash(resume));
+        window.history.replaceState(null, '', `${routeToPath(resume)}${window.location.search}`);
         setRoute(resume);
       }
     } catch (err: any) {
@@ -350,8 +367,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setStoredToken(res.token);
     // The HandleMyDesk owner gets the owner console instead of an office workspace
     if (res.kind === 'owner') {
-      window.location.hash = '#/';
-      window.location.reload();
+      window.location.assign('/');
       return;
     }
     await loadInitialData();
@@ -384,10 +400,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    const sso = window.location.hash.match(/^#\/sso\/([\w-]+)$/);
+    const sso = window.location.pathname.match(/^\/sso\/([\w-]+)$/);
     if (sso) {
       // Swap the one-time code for this tab's session, then continue as a normal sign-in
-      window.history.replaceState(null, '', '#/');
+      window.history.replaceState(null, '', '/');
       api
         .post<{ token: string }>('/api/auth/sso/exchange', { code: sso[1] })
         .then((res) => {
@@ -395,7 +411,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return loadInitialData();
         })
         .catch((err) => {
-          window.history.replaceState(null, '', `#/sso-error/${encodeURIComponent(err.message || 'Sign-in failed')}`);
+          window.history.replaceState(null, '', `/sso-error/${encodeURIComponent(err.message || 'Sign-in failed')}`);
           setAuthStatus('signed_out');
         });
     } else {
@@ -408,25 +424,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // ---------- Navigation ----------
   const navigate = useCallback((next: Route) => {
-    const hash = routeToHash(next);
-    if (window.location.hash !== hash) window.location.hash = hash;
-    else setRoute(next);
+    const targetPath = routeToPath(next);
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+    setRoute(next);
     setMobileNavOpen(false);
   }, []);
 
   const openProject = useCallback(
     (projectId: string, section?: ProjectSection, taskId?: string) => {
-      const remembered = store.get(SECTION_KEY(currentUserIdRef.current, projectId)) as ProjectSection | null;
-      const target = section ?? (taskId ? 'tasks' : remembered && PROJECT_SECTIONS.includes(remembered) ? remembered : 'overview');
+      const target = section ?? (taskId ? 'tasks' : 'overview');
       navigate({ view: 'project', projectId, section: target, taskId });
     },
     [navigate]
   );
 
   useEffect(() => {
-    const onHash = () => setRoute(parseHash(window.location.hash));
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    const onPop = () => setRoute(parsePath(getCurrentPath()));
+    window.addEventListener('popstate', onPop);
+    window.addEventListener('hashchange', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      window.removeEventListener('hashchange', onPop);
+    };
   }, []);
 
   // Remember the last view on the server so people resume where they left off, on any device

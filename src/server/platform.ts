@@ -510,7 +510,7 @@ export function registerPlatformRoutes(app: express.Express, notify: Notifier) {
           const base = appUrl()!;
           const buttons = found.map(({ office, person }) => ({
             label: found.length > 1 ? `Choose a new password for ${office.name}` : 'Choose a new password',
-            url: `${base}/?office=${encodeURIComponent(office.slug!)}#/reset/${newResetToken(office.id, person.id)}`,
+            url: `${base}/reset/${newResetToken(office.id, person.id)}?office=${encodeURIComponent(office.slug!)}`,
           }));
           savePlatform();
           const first = found[0];

@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Plus, Pencil } from 'lucide-react';
+import React, { useMemo, useState, useEffect } from 'react';
+import { Plus, Pencil, X } from 'lucide-react';
 import { Client } from '../../../types';
 import { api } from '../../services/api';
 import { useApp } from '../../context/AppContext';
@@ -21,6 +21,8 @@ export const ClientsView: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
+  const [industryFilter, setIndustryFilter] = useState('all');
+  const [sort, setSort] = useState<'name_asc' | 'name_desc' | 'billed_desc' | 'projects_desc'>('name_asc');
   const [editing, setEditing] = useState<Client | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [form, setForm] = useState<ClientForm>(EMPTY);
@@ -87,16 +89,40 @@ export const ClientsView: React.FC = () => {
     }
   };
 
-  const q = search.toLowerCase();
-  const visible = clients
-    .filter((c) => status === 'all' || c.status === status)
-    .filter((c) => !q || [c.name, c.company, c.contactPerson, c.industry, c.email].some((v) => v.toLowerCase().includes(q)))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const industries = useMemo(
+    () => [...new Set(clients.map((c) => c.industry).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [clients]
+  );
+
+  const q = search.trim().toLowerCase();
+  const visible = useMemo(() => {
+    return clients
+      .filter((c) => status === 'all' || c.status === status)
+      .filter((c) => industryFilter === 'all' || c.industry === industryFilter)
+      .filter((c) => {
+        if (!q) return true;
+        const clientMatches = [c.name, c.company, c.contactPerson, c.industry, c.email].some((v) => (v ?? '').toLowerCase().includes(q));
+        const projectMatches = projects.some((p) => p.clientId === c.id && (p.name.toLowerCase().includes(q) || p.code.toLowerCase().includes(q)));
+        return clientMatches || projectMatches;
+      })
+      .sort((a, b) => {
+        if (sort === 'name_desc') return b.name.localeCompare(a.name);
+        if (sort === 'billed_desc') return b.totalBilled - a.totalBilled;
+        if (sort === 'projects_desc') {
+          const ap = projects.filter((p) => p.clientId === a.id).length;
+          const bp = projects.filter((p) => p.clientId === b.id).length;
+          return bp - ap;
+        }
+        return a.name.localeCompare(b.name);
+      });
+  }, [clients, projects, status, industryFilter, q, sort]);
+
+  const hasFilters = !!search || status !== 'all' || industryFilter !== 'all';
 
   return (
     <PageShell
       title="Clients"
-      description="Accounts, contacts and their projects"
+      description={`${visible.length} of ${clients.length} accounts`}
       actions={
         canEdit && (
           <Button onClick={() => openEditor(null)}>
@@ -106,12 +132,41 @@ export const ClientsView: React.FC = () => {
       }
     >
       <div className="flex flex-wrap items-center gap-2 mb-4">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search clients or contacts" label="Search clients" className="w-full sm:w-72" />
-        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={toolbarSelectClass}>
-          <option value="all">All statuses</option>
-          <option value="active">Active</option>
-          <option value="prospect">Prospect</option>
-          <option value="inactive">Inactive</option>
+        <SearchInput value={search} onChange={setSearch} placeholder="Search client, contact, or project name…" label="Search clients" className="w-full sm:w-80" />
+        <select aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)} className={`${toolbarSelectClass} flex-1 sm:flex-none`}>
+          <option value="all">Status: All</option>
+          <option value="active">Status: Active</option>
+          <option value="prospect">Status: Prospect</option>
+          <option value="inactive">Status: Inactive</option>
+        </select>
+        {industries.length > 0 && (
+          <select aria-label="Industry" value={industryFilter} onChange={(e) => setIndustryFilter(e.target.value)} className={`${toolbarSelectClass} flex-1 sm:flex-none`}>
+            <option value="all">Industry: All</option>
+            {industries.map((ind) => (
+              <option key={ind} value={ind}>
+                {ind}
+              </option>
+            ))}
+          </select>
+        )}
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setStatus('all');
+              setIndustryFilter('all');
+            }}
+            className="h-10 pointer-fine:h-8 px-2.5 inline-flex items-center gap-1 rounded-md text-meta text-fg-muted hover:text-fg hover:bg-hover"
+          >
+            <X size={13} /> Clear
+          </button>
+        )}
+        <select aria-label="Sort clients" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className={`${toolbarSelectClass} w-full sm:w-auto sm:ml-auto`}>
+          <option value="name_asc">Sort: Name (A–Z)</option>
+          <option value="name_desc">Sort: Name (Z–A)</option>
+          <option value="projects_desc">Sort: Most projects</option>
+          <option value="billed_desc">Sort: Total billed</option>
         </select>
       </div>
 

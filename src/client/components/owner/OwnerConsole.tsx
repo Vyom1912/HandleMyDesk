@@ -163,8 +163,7 @@ type Tab = 'offices' | 'problems' | 'log';
 
 function signOut() {
   setStoredToken(null);
-  window.location.hash = '#/';
-  window.location.reload();
+  window.location.assign('/');
 }
 
 const Toast: React.FC<{ message: string | null; error?: boolean }> = ({ message, error }) =>

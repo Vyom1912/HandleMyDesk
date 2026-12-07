@@ -1,13 +1,21 @@
 import React from 'react';
-import { ChevronsRight, Search } from 'lucide-react';
+import { ChevronsRight, Menu, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
-/** Thin top bar shared by every page: sidebar toggle, breadcrumb trail and page actions. */
+/** Thin top bar shared by every page: mobile menu, sidebar toggle, breadcrumb trail and page actions. */
 export const TopBar: React.FC<{ crumbs: React.ReactNode[]; actions?: React.ReactNode }> = ({ crumbs, actions }) => {
-  const { sidebarCollapsed, setSidebarCollapsed, setIsProjectPickerOpen } = useApp();
+  const { sidebarCollapsed, setSidebarCollapsed, setMobileNavOpen, setIsProjectPickerOpen } = useApp();
   return (
-    <div className="h-11 shrink-0 flex items-center justify-between gap-2 px-3 border-b border-line bg-canvas">
-      <div className="flex items-center gap-1 min-w-0">
+    <div className="h-12 pointer-fine:h-11 shrink-0 flex items-center justify-between gap-2 px-3 border-b border-line bg-canvas">
+      <div className="flex items-center gap-1.5 min-w-0">
+        <button
+          onClick={() => setMobileNavOpen(true)}
+          className="lg:hidden w-9 h-9 flex items-center justify-center rounded-md text-fg-muted hover:bg-hover hover:text-fg shrink-0"
+          aria-label="Open navigation menu"
+          title="Menu"
+        >
+          <Menu size={18} />
+        </button>
         {sidebarCollapsed && (
           <button
             onClick={() => setSidebarCollapsed(false)}

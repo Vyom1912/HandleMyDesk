@@ -1,33 +1,119 @@
-import React, { useState } from 'react';
-import { Plus, Star, Download } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Plus, Star, Download, X, SlidersHorizontal } from 'lucide-react';
 import { downloadCsv } from '../../services/exports';
 import { useApp } from '../../context/AppContext';
-import { Avatar, StatusBadge, formatDate, isOverdue } from '../ui/Badges';
+import { Avatar, PriorityBadge, StatusBadge, formatDate, isOverdue } from '../ui/Badges';
 import { Button, SearchInput, Segmented, toolbarSelectClass } from '../ui/Field';
 import { PageShell } from '../layout/PageShell';
+import { ProjectPriority } from '../../../types';
 
 type Scope = 'all' | 'mine' | 'lead';
-type SortKey = 'name' | 'due' | 'progress' | 'updated';
+type DateFilter = 'all' | 'overdue' | 'week' | 'month' | 'recent';
+type SortKey = 'name_asc' | 'name_desc' | 'due_asc' | 'due_desc' | 'start_desc' | 'priority' | 'progress' | 'updated';
+
+const PRIORITY_RANK: Record<ProjectPriority, number> = { urgent: 4, high: 3, medium: 2, low: 1 };
 
 export const ProjectDirectoryView: React.FC = () => {
   const { currentUser, projects, favoriteIds, toggleFavorite, openProject, setIsCreateProjectOpen, showToast } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('open');
+  const [stageFilter, setStageFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [clientFilter, setClientFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [dateFilter, setDateFilter] = useState<DateFilter>('all');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [scope, setScope] = useState<Scope>('all');
-  const [sort, setSort] = useState<SortKey>('name');
+  const [sort, setSort] = useState<SortKey>('name_asc');
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const canCreate = currentUser?.role === 'admin' || currentUser?.role === 'pm';
-  const q = search.toLowerCase();
-  const visible = projects
-    .filter((p) => (statusFilter === 'all' ? true : statusFilter === 'open' ? p.status === 'active' || p.status === 'on_hold' : p.status === statusFilter))
-    .filter((p) => scope === 'all' || (scope === 'lead' ? p.leadId === currentUser?.id : p.leadId === currentUser?.id || p.teamMemberIds.includes(currentUser?.id ?? '')))
-    .filter((p) => !q || [p.name, p.code, p.clientName, p.category, p.leadName].some((v) => v.toLowerCase().includes(q)))
-    .sort((a, b) => {
-      if (sort === 'due') return a.targetDate.localeCompare(b.targetDate);
-      if (sort === 'progress') return b.completionPercentage - a.completionPercentage;
-      if (sort === 'updated') return b.updatedAt.localeCompare(a.updatedAt);
-      return a.name.localeCompare(b.name);
-    });
+
+  const clientOptions = useMemo(
+    () => [...new Set(projects.map((p) => p.clientName).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [projects]
+  );
+  const categoryOptions = useMemo(
+    () => [...new Set(projects.map((p) => p.category).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [projects]
+  );
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  const weekStr = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+  const monthStr = new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0];
+  const thirtyDaysAgoStr = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+
+  const q = search.trim().toLowerCase();
+  const visible = useMemo(() => {
+    return projects
+      .filter((p) => (statusFilter === 'all' ? true : statusFilter === 'open' ? p.status === 'active' || p.status === 'on_hold' : p.status === statusFilter))
+      .filter((p) => stageFilter === 'all' || (p.stage ?? (p.status === 'completed' ? 'delivered' : 'in_progress')) === stageFilter)
+      .filter((p) => priorityFilter === 'all' || p.priority === priorityFilter)
+      .filter((p) => clientFilter === 'all' || p.clientName === clientFilter)
+      .filter((p) => categoryFilter === 'all' || p.category === categoryFilter)
+      .filter((p) => !favoritesOnly || favoriteIds.includes(p.id))
+      .filter((p) => {
+        if (dateFilter === 'all') return true;
+        const closed = p.status === 'completed' || p.status === 'archived';
+        if (dateFilter === 'overdue') return isOverdue(p.targetDate, closed);
+        if (dateFilter === 'week') return !closed && p.targetDate >= todayStr && p.targetDate <= weekStr;
+        if (dateFilter === 'month') return !closed && p.targetDate >= todayStr && p.targetDate <= monthStr;
+        if (dateFilter === 'recent') return p.startDate >= thirtyDaysAgoStr;
+        return true;
+      })
+      .filter((p) => scope === 'all' || (scope === 'lead' ? p.leadId === currentUser?.id : p.leadId === currentUser?.id || p.teamMemberIds.includes(currentUser?.id ?? '')))
+      .filter((p) => !q || [p.name, p.code, p.clientName, p.category, p.leadName, p.description].some((v) => (v ?? '').toLowerCase().includes(q)))
+      .sort((a, b) => {
+        if (sort === 'name_desc') return b.name.localeCompare(a.name);
+        if (sort === 'due_asc') return a.targetDate.localeCompare(b.targetDate);
+        if (sort === 'due_desc') return b.targetDate.localeCompare(a.targetDate);
+        if (sort === 'start_desc') return b.startDate.localeCompare(a.startDate);
+        if (sort === 'priority') return PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority];
+        if (sort === 'progress') return b.completionPercentage - a.completionPercentage;
+        if (sort === 'updated') return b.updatedAt.localeCompare(a.updatedAt);
+        return a.name.localeCompare(b.name);
+      });
+  }, [
+    projects,
+    statusFilter,
+    stageFilter,
+    priorityFilter,
+    clientFilter,
+    categoryFilter,
+    favoritesOnly,
+    favoriteIds,
+    dateFilter,
+    scope,
+    currentUser?.id,
+    q,
+    sort,
+    todayStr,
+    weekStr,
+    monthStr,
+    thirtyDaysAgoStr,
+  ]);
+
+  const activeFilterCount =
+    (statusFilter !== 'open' ? 1 : 0) +
+    (stageFilter !== 'all' ? 1 : 0) +
+    (priorityFilter !== 'all' ? 1 : 0) +
+    (clientFilter !== 'all' ? 1 : 0) +
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (dateFilter !== 'all' ? 1 : 0);
+
+  const hasActiveFilters = !!search || activeFilterCount > 0 || favoritesOnly || scope !== 'all';
+
+  const resetFilters = () => {
+    setSearch('');
+    setStatusFilter('open');
+    setStageFilter('all');
+    setPriorityFilter('all');
+    setClientFilter('all');
+    setCategoryFilter('all');
+    setDateFilter('all');
+    setFavoritesOnly(false);
+    setScope('all');
+  };
 
   const scopes: Array<{ value: Scope; label: string }> = [
     { value: 'all', label: 'All' },
@@ -38,7 +124,7 @@ export const ProjectDirectoryView: React.FC = () => {
   return (
     <PageShell
       title="All projects"
-      description={`${projects.length} projects you can access`}
+      description={`${visible.length} of ${projects.length} projects`}
       actions={
         <>
           <Button variant="secondary" className="touch-hidden" onClick={() => downloadCsv('/api/projects/export.csv', 'projects').catch((err) => showToast(err.message, 'error'))} title="All projects you can see, as a spreadsheet">
@@ -52,23 +138,104 @@ export const ProjectDirectoryView: React.FC = () => {
         </>
       }
     >
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        <SearchInput value={search} onChange={setSearch} placeholder="Search by name, code, client or lead" label="Search projects" className="w-full sm:w-72" />
-        <Segmented label="Scope" value={scope} onChange={setScope} options={scopes} />
-        <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={toolbarSelectClass}>
-          <option value="open">Active & on hold</option>
-          <option value="all">All statuses</option>
-          <option value="active">Active</option>
-          <option value="on_hold">On hold</option>
-          <option value="completed">Completed</option>
-          {currentUser?.role !== 'member' && <option value="archived">Archived</option>}
-        </select>
-        <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${toolbarSelectClass} sm:ml-auto`}>
-          <option value="name">Sort: Name</option>
-          <option value="due">Sort: Target date</option>
-          <option value="progress">Sort: Progress</option>
-          <option value="updated">Sort: Last updated</option>
-        </select>
+      <div className="space-y-2 mb-4">
+        <div className={`${mobileFiltersOpen ? 'grid grid-cols-2' : 'hidden'} sm:flex sm:flex-wrap items-center gap-2`}>
+          <SearchInput value={search} onChange={setSearch} placeholder="Search project name, client, code or lead…" label="Search projects" className="w-full sm:w-80" />
+          <Segmented label="Scope" value={scope} onChange={setScope} options={scopes} />
+          <button
+            type="button"
+            onClick={() => setFavoritesOnly((f) => !f)}
+            aria-pressed={favoritesOnly}
+            className={`h-10 pointer-fine:h-8 px-2.5 inline-flex items-center gap-1.5 rounded-md border text-base pointer-fine:text-meta transition-colors ${
+              favoritesOnly ? 'border-accent bg-accent-soft text-accent-ink font-medium' : 'border-line bg-surface text-fg-muted hover:text-fg hover:bg-hover'
+            }`}
+          >
+            <Star size={14} fill={favoritesOnly ? 'currentColor' : 'none'} />
+            Starred
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobileFiltersOpen((o) => !o)}
+            aria-expanded={mobileFiltersOpen}
+            className={`sm:hidden h-10 px-2.5 inline-flex items-center gap-1.5 rounded-md border text-base transition-colors ${
+              activeFilterCount > 0 ? 'border-accent bg-accent-soft text-accent-ink font-medium' : 'border-line bg-surface text-fg-muted hover:text-fg'
+            }`}
+          >
+            <SlidersHorizontal size={14} />
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+          </button>
+          <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className={`${toolbarSelectClass} flex-1 sm:flex-none sm:ml-auto`}>
+            <option value="name_asc">Sort: Name (A–Z)</option>
+            <option value="name_desc">Sort: Name (Z–A)</option>
+            <option value="due_asc">Sort: Due date (Earliest)</option>
+            <option value="due_desc">Sort: Due date (Latest)</option>
+            <option value="start_desc">Sort: Start date (Newest)</option>
+            <option value="priority">Sort: Priority (Highest)</option>
+            <option value="progress">Sort: Progress</option>
+            <option value="updated">Sort: Last updated</option>
+          </select>
+        </div>
+
+        <div className={`${mobileFiltersOpen ? 'grid grid-cols-2' : 'hidden'} sm:flex sm:flex-wrap items-center gap-2`}>
+          <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={toolbarSelectClass}>
+            <option value="open">Status: Active & on hold</option>
+            <option value="all">Status: All</option>
+            <option value="active">Status: Active</option>
+            <option value="on_hold">Status: On hold</option>
+            <option value="completed">Status: Completed</option>
+            {currentUser?.role !== 'member' && <option value="archived">Status: Archived</option>}
+          </select>
+          <select aria-label="Stage" value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className={toolbarSelectClass}>
+            <option value="all">Stage: All</option>
+            <option value="planning">Stage: Planning</option>
+            <option value="in_progress">Stage: In progress</option>
+            <option value="review">Stage: Review</option>
+            <option value="delivered">Stage: Delivered</option>
+          </select>
+          <select aria-label="Priority" value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className={toolbarSelectClass}>
+            <option value="all">Priority: All</option>
+            <option value="urgent">Priority: Urgent</option>
+            <option value="high">Priority: High</option>
+            <option value="medium">Priority: Medium</option>
+            <option value="low">Priority: Low</option>
+          </select>
+          {clientOptions.length > 0 && (
+            <select aria-label="Client" value={clientFilter} onChange={(e) => setClientFilter(e.target.value)} className={toolbarSelectClass}>
+              <option value="all">Client: All</option>
+              {clientOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
+          {categoryOptions.length > 0 && (
+            <select aria-label="Category" value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className={toolbarSelectClass}>
+              <option value="all">Category: All</option>
+              {categoryOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          )}
+          <select aria-label="Date range" value={dateFilter} onChange={(e) => setDateFilter(e.target.value as DateFilter)} className={toolbarSelectClass}>
+            <option value="all">Date: Any</option>
+            <option value="overdue">Date: Overdue</option>
+            <option value="week">Date: Due this week</option>
+            <option value="month">Date: Due in 30 days</option>
+            <option value="recent">Date: Started last 30 days</option>
+          </select>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="h-10 pointer-fine:h-8 px-2.5 inline-flex items-center gap-1 rounded-md text-meta text-fg-muted hover:text-fg hover:bg-hover"
+            >
+              <X size={13} /> Clear filters
+            </button>
+          )}
+        </div>
       </div>
 
       {visible.length === 0 ? (
@@ -81,11 +248,12 @@ export const ProjectDirectoryView: React.FC = () => {
         </div>
       ) : (
         <div className="border border-line rounded-lg overflow-hidden">
-          <div className="hidden lg:grid grid-cols-[28px_minmax(0,1fr)_150px_110px_160px_100px_90px] gap-3 px-3 h-8 items-center bg-subtle border-b border-line text-xs font-medium text-fg-faint">
+          <div className="hidden lg:grid grid-cols-[28px_minmax(0,1fr)_150px_110px_85px_150px_100px_90px] gap-3 px-3 h-8 items-center bg-subtle border-b border-line text-xs font-medium text-fg-faint">
             <span aria-hidden="true" />
             <span>Project</span>
             <span>Client</span>
             <span>Status</span>
+            <span>Priority</span>
             <span>Lead</span>
             <span>Target</span>
             <span>Progress</span>
@@ -95,7 +263,7 @@ export const ProjectDirectoryView: React.FC = () => {
               const fav = favoriteIds.includes(p.id);
               const late = isOverdue(p.targetDate, p.status === 'completed' || p.status === 'archived');
               return (
-                <li key={p.id} className="group grid grid-cols-[28px_minmax(0,1fr)_auto] lg:grid-cols-[28px_minmax(0,1fr)_150px_110px_160px_100px_90px] gap-x-3 gap-y-1 px-3 py-2.5 items-center hover:bg-subtle">
+                <li key={p.id} className="group grid grid-cols-[28px_minmax(0,1fr)_auto] lg:grid-cols-[28px_minmax(0,1fr)_150px_110px_85px_150px_100px_90px] gap-x-3 gap-y-1 px-3 py-2.5 items-center hover:bg-subtle">
                   <button
                     onClick={() => toggleFavorite(p.id)}
                     className={`w-10 h-10 -m-2 pointer-fine:w-6 pointer-fine:h-6 pointer-fine:m-0 flex items-center justify-center rounded hover:bg-hover ${fav ? 'text-tone-amber-fg' : 'text-fg-faint opacity-40 group-hover:opacity-100 focus:opacity-100'}`}
@@ -114,6 +282,9 @@ export const ProjectDirectoryView: React.FC = () => {
                   <span className="hidden lg:block text-meta text-fg-muted truncate">{p.clientName}</span>
                   <span className="justify-self-end lg:justify-self-start">
                     <StatusBadge status={p.status} />
+                  </span>
+                  <span className="hidden lg:block">
+                    <PriorityBadge priority={p.priority} />
                   </span>
                   <span className="hidden lg:flex items-center gap-1.5 min-w-0 text-meta text-fg-muted">
                     <Avatar src={p.leadAvatar} name={p.leadName} size={18} />

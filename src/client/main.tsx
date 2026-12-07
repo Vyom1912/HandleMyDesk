@@ -15,8 +15,12 @@ import './services/install';
 applyTheme(storedTheme());
 registerServiceWorker();
 
-// A link from the "Forgot password?" email
-const reset = window.location.hash.match(/^#\/reset\/([\w-]{20,100})$/);
+// A link from the "Forgot password?" email (supports both /reset/<token> and legacy #/reset/<token>)
+const legacyReset = window.location.hash.match(/^#\/reset\/([\w-]{20,100})$/);
+if (legacyReset) {
+  window.history.replaceState(null, '', `/reset/${legacyReset[1]}${window.location.search}`);
+}
+const reset = window.location.pathname.match(/^\/reset\/([\w-]{20,100})$/);
 
 // The HandleMyDesk owner works in the owner console; everyone else in their office's workspace
 ReactDOM.createRoot(document.getElementById('root')!).render(

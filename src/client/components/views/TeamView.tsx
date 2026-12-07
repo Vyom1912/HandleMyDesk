@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Plus, MoreHorizontal, Copy, Check } from 'lucide-react';
+import { Plus, MoreHorizontal, Copy, Check, MessageSquare } from 'lucide-react';
 import { PasswordInput, guessableWords } from '../ui/PasswordInput';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
@@ -73,7 +73,7 @@ const TemporaryPasswordDialog: React.FC<{ value: { name: string; email: string; 
 };
 
 export const TeamView: React.FC = () => {
-  const { allEmployees, currentUser, refreshEmployees, retryLoad, confirm, showToast } = useApp();
+  const { allEmployees, currentUser, refreshEmployees, retryLoad, confirm, showToast, navigate } = useApp();
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('all');
   const [showInactive, setShowInactive] = useState(false);
@@ -251,6 +251,16 @@ export const TeamView: React.FC = () => {
                       <span className="truncate">{emp.name}</span>
                       {emp.id === currentUser?.id && <Tag>You</Tag>}
                       {inactive && <Tag tone="red">Deactivated</Tag>}
+                      {!inactive && emp.id !== currentUser?.id && (
+                        <button
+                          onClick={() => navigate({ view: 'messages', userId: emp.id })}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs text-fg-muted hover:text-accent-ink hover:bg-accent-soft transition-colors"
+                          title={`Message ${emp.name}`}
+                        >
+                          <MessageSquare size={12} />
+                          <span className="hidden sm:inline">Message</span>
+                        </button>
+                      )}
                     </div>
                     <div className="text-meta text-fg-faint truncate">{emp.title}</div>
                   </div>

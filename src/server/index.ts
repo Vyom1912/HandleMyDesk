@@ -64,6 +64,7 @@ import {
   PROJECT_STAGES,
   ProjectTemplate,
   Page,
+  DirectMessage,
 } from '../types';
 
 export const app = express();
@@ -259,7 +260,7 @@ function notify(
     database.notifications.unshift(notification);
     emitToUsers([userId], { type: 'notification', notification });
     // Also to the person's phone/computer, even when the app is closed
-    const url = n.project ? `/#/p/${encodeURIComponent(n.project.id)}${n.taskId ? `/tasks/${encodeURIComponent(n.taskId)}` : ''}` : '/#/';
+    const url = n.project ? `/p/${encodeURIComponent(n.project.id)}${n.taskId ? `/tasks/${encodeURIComponent(n.taskId)}` : ''}` : '/';
     void sendPush(userId, { title: n.title, body: n.project ? `${n.project.name}: ${n.message}` : n.message, url, tag: notification.id });
     created++;
   }
@@ -1710,6 +1711,88 @@ app.post(
   })
 );
 
+// 4b. Direct Messages (1-on-1 personal chat between any team members / leaders)
+app.get('/api/dm/conversations', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  const me = req.user!.id;
+  const msgs = db.getData().directMessages.filter((m) => m.senderId === me || m.recipientId === me);
+  const latestByPeer = new Map<string, DirectMessage>();
+  for (const m of msgs) {
+    const peerId = m.senderId === me ? m.recipientId : m.senderId;
+    const prev = latestByPeer.get(peerId);
+    if (!prev || m.timestamp > prev.timestamp) latestByPeer.set(peerId, m);
+  }
+  const conversations = [...latestByPeer.entries()]
+    .map(([peerId, lastMessage]) => ({ peerId, lastMessage }))
+    .sort((a, b) => b.lastMessage.timestamp.localeCompare(a.lastMessage.timestamp));
+  res.json(conversations);
+});
+
+app.get('/api/dm/:userId', authMiddleware, (req: AuthenticatedRequest, res: Response) => {
+  const me = req.user!.id;
+  const peerId = param(req, 'userId');
+  const items = db
+    .getData()
+    .directMessages.filter(
+      (m) => (m.senderId === me && m.recipientId === peerId) || (m.senderId === peerId && m.recipientId === me)
+    )
+    .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+  res.json(items);
+});
+
+app.post(
+  '/api/dm/:userId',
+  authMiddleware,
+  route((req: AuthenticatedRequest, res: Response) => {
+    const user = req.user!;
+    const peerId = param(req, 'userId');
+    const peer = db.getData().users.find((u) => u.id === peerId);
+    if (!peer) {
+      res.status(404).json({ error: 'Person not found' });
+      return;
+    }
+
+    const taskId = text(req.body?.taskId, 'Task ID', 100, false) || undefined;
+    const projectId = text(req.body?.projectId, 'Project ID', 100, false) || undefined;
+    const taskTitle = text(req.body?.taskTitle, 'Task title', 200, false) || undefined;
+    const msgText = text(req.body?.text, 'Message', 4000, !taskId) || (taskTitle ? `Assigned to-do: ${taskTitle}` : '');
+
+    const newMsg: DirectMessage = {
+      id: newId('dm'),
+      senderId: user.id,
+      senderName: user.name,
+      senderAvatar: user.avatar,
+      recipientId: peerId,
+      text: msgText,
+      timestamp: now(),
+      ...(taskId ? { taskId } : {}),
+      ...(projectId ? { projectId } : {}),
+      ...(taskTitle ? { taskTitle } : {}),
+    };
+
+    db.getData().directMessages.push(newMsg);
+    db.save();
+
+    emitToUsers(peerId === user.id ? [user.id] : [user.id, peerId], {
+      type: 'direct-message',
+      message: newMsg,
+    });
+
+    if (peerId !== user.id) {
+      const proj = projectId ? db.getData().projects.find((p) => p.id === projectId) : undefined;
+      notify([peerId], user, {
+        title: `Message from ${user.name}`,
+        message: taskTitle ? `Assigned a to-do: ${taskTitle}` : msgText.slice(0, 120),
+        type: 'info',
+        kind: taskId ? 'assignments' : 'mentions',
+        project: proj,
+        taskId,
+      });
+    }
+
+    res.status(201).json(newMsg);
+  })
+);
+
 // 5. Files (real uploads, stored under data/uploads/<projectId>/)
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const upload = multer({
@@ -2521,7 +2604,7 @@ app.post(
     const sent = await sendPush(req.user!.id, {
       title: 'HandleMyDesk',
       body: 'Phone notifications are working.',
-      url: '/#/',
+      url: '/',
       tag: 'test',
     });
     if (sent === 0) throw new HttpError(400, 'No device received it. Turn notifications on again on this device.');

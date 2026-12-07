@@ -239,7 +239,7 @@ describe('Single sign-on', () => {
     const email = db.getData().users.find((u) => u.id === 'emp-5')!.email.toUpperCase();
     const { callback } = await signInAs(email);
     expect(callback.status).toBe(302);
-    const oneTime = callback.headers.location.match(/^\/#\/sso\/(.+)$/)?.[1];
+    const oneTime = callback.headers.location.match(/^\/sso\/(.+)$/)?.[1];
     expect(oneTime).toBeTruthy();
 
     const exchanged = await request(app).post('/api/auth/sso/exchange').send({ code: oneTime });
@@ -255,7 +255,7 @@ describe('Single sign-on', () => {
     process.env.SSO_AUTO_CREATE = 'true';
     const second = await signInAs('new.person@handlemydesk.internal');
     delete process.env.SSO_AUTO_CREATE;
-    expect(second.callback.headers.location).toMatch(/^\/#\/sso\//);
+    expect(second.callback.headers.location).toMatch(/^\/sso\//);
     const created = db.getData().users.find((u) => u.email === 'new.person@handlemydesk.internal')!;
     expect(created).toMatchObject({ role: 'member', name: 'Sam Rivera', active: true });
   });
@@ -273,6 +273,6 @@ describe('Single sign-on', () => {
     expect(decodeURIComponent(replay.headers.location)).toContain('expired');
 
     const tampered = await signInAs(db.getData().users.find((u) => u.id === 'emp-5')!.email, { tamperNonce: true });
-    expect(tampered.callback.headers.location).toMatch(/^\/#\/sso-error\//);
+    expect(tampered.callback.headers.location).toMatch(/^\/sso-error\//);
   });
 });

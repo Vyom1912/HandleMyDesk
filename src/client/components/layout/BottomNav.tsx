@@ -1,5 +1,5 @@
 import React from 'react';
-import { Home, CheckSquare, FolderKanban, Bell, Menu } from 'lucide-react';
+import { Home, CheckSquare, FolderKanban, MessageSquare, Bell } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 /**
@@ -7,14 +7,14 @@ import { useApp } from '../../context/AppContext';
  * sidebar is always visible). Sits above the iPhone home indicator via the safe-area inset.
  */
 export const BottomNav: React.FC = () => {
-  const { route, navigate, notificationCount, setIsNotificationsOpen, setMobileNavOpen } = useApp();
+  const { route, navigate, notificationCount, setIsNotificationsOpen } = useApp();
 
   const items: Array<{ label: string; icon: React.ElementType; active?: boolean; badge?: number; onClick: () => void }> = [
     { label: 'Home', icon: Home, active: route.view === 'home', onClick: () => navigate({ view: 'home' }) },
-    { label: 'My tasks', icon: CheckSquare, active: route.view === 'tasks', onClick: () => navigate({ view: 'tasks' }) },
+    { label: 'Tasks', icon: CheckSquare, active: route.view === 'tasks', onClick: () => navigate({ view: 'tasks' }) },
     { label: 'Projects', icon: FolderKanban, active: route.view === 'project' || route.view === 'projects', onClick: () => navigate({ view: 'projects' }) },
+    { label: 'Messages', icon: MessageSquare, active: route.view === 'messages', onClick: () => navigate({ view: 'messages' }) },
     { label: 'Alerts', icon: Bell, badge: notificationCount, onClick: () => setIsNotificationsOpen(true) },
-    { label: 'Menu', icon: Menu, onClick: () => setMobileNavOpen(true) },
   ];
 
   return (

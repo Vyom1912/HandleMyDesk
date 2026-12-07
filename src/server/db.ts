@@ -24,6 +24,7 @@ import {
   NotificationItem,
   TaskComment,
   ProjectTemplate,
+  DirectMessage,
 } from '../types';
 
 export interface DatabaseSchema {
@@ -42,6 +43,7 @@ export interface DatabaseSchema {
   notifications: NotificationItem[];
   comments: TaskComment[];
   templates: ProjectTemplate[];
+  directMessages: DirectMessage[];
 }
 
 type CollectionKey = keyof DatabaseSchema;
@@ -62,6 +64,7 @@ const COLLECTIONS: CollectionKey[] = [
   'notifications',
   'comments',
   'templates',
+  'directMessages',
 ];
 
 export { DATA_DIR };
@@ -1244,6 +1247,7 @@ function freshSeed(): DatabaseSchema {
     notifications: clone(INITIAL_NOTIFICATIONS),
     comments: [],
     templates: [],
+    directMessages: [],
   };
 }
 
@@ -1264,6 +1268,7 @@ function emptySchema(): DatabaseSchema {
     notifications: [],
     comments: [],
     templates: [],
+    directMessages: [],
   };
 }
 

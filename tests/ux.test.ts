@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => setMailSenderForTests(null));
 
-const linkToken = (mail: Mail) => mail.text.match(/#\/reset\/([\w-]+)/)![1];
+const linkToken = (mail: Mail) => mail.text.match(/\/reset\/([\w-]+)/)![1];
 
 describe('Forgot password by email', () => {
   it('emails a one-time link; the person chooses a new password and old sessions end', async () => {
@@ -33,7 +33,8 @@ describe('Forgot password by email', () => {
     expect(asked.body).toEqual({ ok: true, via: 'email' });
     expect(outbox).toHaveLength(1);
     expect(outbox[0].to).toBe(maya.email);
-    expect(outbox[0].text).toContain('http://localhost:5173/?office=');
+    expect(outbox[0].text).toContain('http://localhost:5173/reset/');
+    expect(outbox[0].text).toContain('?office=');
     // Email instead of bothering the admins
     const inbox = (await request(app).get('/api/notifications').set(as('emp-1'))).body;
     expect(inbox.filter((n: any) => n.kind === 'password')).toHaveLength(0);

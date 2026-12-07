@@ -73,11 +73,13 @@ export const LoginView: React.FC = () => {
   const [email, setEmail] = useState(readRemembered);
   const [remember, setRemember] = useState(() => readRemembered() !== '');
   const [password, setPassword] = useState('');
-  // An error sent back from company sign-in arrives in the address: #/sso-error/<message>
+  // An error sent back from company sign-in arrives in the address: /sso-error/<message>
   const [error, setError] = useState<string | null>(() => {
-    const m = window.location.hash.match(/^#\/sso-error\/(.+)$/);
+    const m =
+      window.location.pathname.match(/^\/sso-error\/(.+)$/) ??
+      window.location.hash.match(/^#\/sso-error\/(.+)$/);
     if (!m) return null;
-    window.history.replaceState(null, '', '#/');
+    window.history.replaceState(null, '', `/${window.location.search}`);
     return decodeURIComponent(m[1]);
   });
   const [sso, setSso] = useState<{ enabled: boolean; label?: string }>({ enabled: false });

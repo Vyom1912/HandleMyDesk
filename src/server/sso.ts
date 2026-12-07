@@ -80,7 +80,7 @@ const random = () => crypto.randomBytes(32).toString('base64url');
 const sha256 = (value: string) => crypto.createHash('sha256').update(value).digest('base64url');
 
 // Back to the app with an error the sign-in page shows
-const fail = (res: Response, message: string) => res.redirect(302, `/#/sso-error/${encodeURIComponent(message)}`);
+const fail = (res: Response, message: string) => res.redirect(302, `/sso-error/${encodeURIComponent(message)}`);
 
 function emailFrom(claims: JWTPayload): string | null {
   const candidate = [claims.email, claims.preferred_username, claims.upn].find((v) => typeof v === 'string' && v.includes('@'));
@@ -189,7 +189,7 @@ ssoRouter.get('/api/auth/sso/callback', async (req: Request, res: Response) => {
     sweep();
     const oneTime = random();
     oneTimeCodes.set(oneTime, { userId: user.id, at: Date.now() });
-    res.redirect(302, `/#/sso/${oneTime}`);
+    res.redirect(302, `/sso/${oneTime}`);
   } catch (err: any) {
     console.error('SSO callback failed:', err);
     fail(res, 'Sign-in could not be completed. Try again, or sign in with your password.');
