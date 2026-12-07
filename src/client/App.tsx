@@ -19,7 +19,7 @@ import { AdminView } from './components/views/AdminView';
 import { QuickProjectPickerModal } from './components/modals/QuickProjectPickerModal';
 import { CreateProjectModal } from './components/modals/CreateProjectModal';
 import { AccountModal } from './components/modals/AccountModal';
-import { NotificationsDrawer } from './components/modals/NotificationsDrawer';
+import { NotificationsDrawer, NotificationsView } from './components/modals/NotificationsDrawer';
 import { ConfirmDialog, ToastBanner } from './components/ui/Feedback';
 import { Button } from './components/ui/Field';
 import { useDialogBehavior } from './components/ui/Modal';
@@ -165,6 +165,8 @@ export const App: React.FC = () => {
           <GlobalTasksView />
         ) : route.view === 'messages' ? (
           <MessagesView />
+        ) : route.view === 'notifications' ? (
+          <NotificationsView />
         ) : route.view === 'clients' ? (
           <ClientsView />
         ) : route.view === 'team' ? (

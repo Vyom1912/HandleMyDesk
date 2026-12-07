@@ -7,14 +7,14 @@ import { useApp } from '../../context/AppContext';
  * sidebar is always visible). Sits above the iPhone home indicator via the safe-area inset.
  */
 export const BottomNav: React.FC = () => {
-  const { route, navigate, notificationCount, setIsNotificationsOpen } = useApp();
+  const { route, navigate, notificationCount } = useApp();
 
   const items: Array<{ label: string; icon: React.ElementType; active?: boolean; badge?: number; onClick: () => void }> = [
     { label: 'Home', icon: Home, active: route.view === 'home', onClick: () => navigate({ view: 'home' }) },
     { label: 'Tasks', icon: CheckSquare, active: route.view === 'tasks', onClick: () => navigate({ view: 'tasks' }) },
     { label: 'Projects', icon: FolderKanban, active: route.view === 'project' || route.view === 'projects', onClick: () => navigate({ view: 'projects' }) },
     { label: 'Messages', icon: MessageSquare, active: route.view === 'messages', onClick: () => navigate({ view: 'messages' }) },
-    { label: 'Alerts', icon: Bell, badge: notificationCount, onClick: () => setIsNotificationsOpen(true) },
+    { label: 'Alerts', icon: Bell, active: route.view === 'notifications', badge: notificationCount, onClick: () => navigate({ view: 'notifications' }) },
   ];
 
   return (

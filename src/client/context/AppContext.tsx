@@ -24,7 +24,7 @@ export type { ThemePreference } from '../services/appearance';
 import { ThemePreference, applyTheme, storedTheme, saveTheme } from '../services/appearance';
 import { forgetOffice } from '../services/office';
 import { pendingDeletes } from '../services/undo';
-export type PageView = 'home' | 'tasks' | 'projects' | 'messages' | 'clients' | 'team' | 'admin';
+export type PageView = 'home' | 'tasks' | 'projects' | 'messages' | 'notifications' | 'clients' | 'team' | 'admin';
 export type Route =
   | { view: PageView; userId?: string }
   | { view: 'project'; projectId: string; section: ProjectSection; taskId?: string };
@@ -47,9 +47,9 @@ export const PROJECT_SECTIONS: ProjectSection[] = [
 ];
 
 // URL path <-> route. Clean history routing (with automatic fallback for legacy #/... links).
-const PAGE_PATHS: Record<PageView, string> = { home: '', tasks: 'tasks', projects: 'projects', messages: 'messages', clients: 'clients', team: 'team', admin: 'admin' };
+const PAGE_PATHS: Record<PageView, string> = { home: '', tasks: 'tasks', projects: 'projects', messages: 'messages', notifications: 'notifications', clients: 'clients', team: 'team', admin: 'admin' };
 // The server stores the last view using the original tab ids
-const PAGE_TO_TAB: Record<PageView, string> = { home: 'dashboard', tasks: 'tasks', projects: 'directory', messages: 'messages', clients: 'clients', team: 'team', admin: 'admin' };
+const PAGE_TO_TAB: Record<PageView, string> = { home: 'dashboard', tasks: 'tasks', projects: 'directory', messages: 'messages', notifications: 'notifications', clients: 'clients', team: 'team', admin: 'admin' };
 
 export function routeToPath(route: Route): string {
   if (route.view === 'project') {

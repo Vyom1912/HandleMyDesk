@@ -10,6 +10,7 @@ import { Segmented, toolbarSelectClass, Button } from '../ui/Field';
 import { getPushState, turnOnPush, turnOffPush, PushState } from '../../services/push';
 import { openSupport } from '../../services/office';
 import { PhoneAlertsCard } from '../ui/PhoneAlerts';
+import { PageShell } from '../layout/PageShell';
 
 const TYPE_DOT: Record<NotificationItem['type'], string> = {
   success: DOT.green,
@@ -140,20 +141,12 @@ const Preferences: React.FC<{ onBack: () => void }> = ({ onBack }) => {
   );
 };
 
-export const NotificationsDrawer: React.FC = () => {
-  const { isNotificationsOpen, setIsNotificationsOpen, notifications, notificationCount, markNotificationRead, markAllNotificationsRead, openProject, navigate, hasMoreNotifications, loadMoreNotifications } = useApp();
+function useNotificationsPanel(onClose?: () => void) {
+  const { allEmployees, notifications, notificationCount, markNotificationRead, markAllNotificationsRead, openProject, navigate, hasMoreNotifications, loadMoreNotifications } = useApp();
   const [loadingMore, setLoadingMore] = useState(false);
   const [filter, setFilter] = useState<'unread' | 'all'>('all');
   const [project, setProject] = useState('all');
   const [showPrefs, setShowPrefs] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  const close = () => {
-    setIsNotificationsOpen(false);
-    setShowPrefs(false);
-  };
-  useDialogBehavior(isNotificationsOpen, close, ref);
-
-  if (!isNotificationsOpen) return null;
 
   const projectsInInbox = [...new Map(notifications.filter((n) => n.projectId).map((n) => [n.projectId!, n.projectName ?? 'Project'])).entries()].sort((a, b) =>
     a[1].localeCompare(b[1])
@@ -162,23 +155,158 @@ export const NotificationsDrawer: React.FC = () => {
 
   const handleOpen = (notif: NotificationItem) => {
     if (!notif.read) markNotificationRead(notif.id);
-    // Replies from HandleMyDesk open "Report a problem"
     if (notif.kind === 'support' && !notif.projectId) {
-      close();
+      onClose?.();
       openSupport();
       return;
     }
-    // "Password help needed": the reset is on the Team page
     if (notif.kind === 'password') {
-      close();
+      onClose?.();
       navigate({ view: 'team' });
       return;
     }
     if (notif.projectId) {
       openProject(notif.projectId, notif.taskId ? 'tasks' : undefined, notif.taskId);
-      close();
+      onClose?.();
+      return;
+    }
+    // Direct message / file notifications open Messages with that person
+    const dmMatch = notif.title.match(/^(?:Message|File) from (.+)$/);
+    if (dmMatch) {
+      const sender = allEmployees.find((e) => e.name === dmMatch[1]);
+      onClose?.();
+      navigate(sender ? { view: 'messages', userId: sender.id } : { view: 'messages' });
     }
   };
+
+  const body = showPrefs ? (
+    <Preferences onBack={() => setShowPrefs(false)} />
+  ) : (
+    <>
+      <div className="px-4 py-2.5 border-b border-line flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Filter notifications"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: 'all', label: 'All' },
+            { value: 'unread', label: `Unread${notificationCount ? ` (${notificationCount})` : ''}` },
+          ]}
+        />
+        {projectsInInbox.length > 1 && (
+          <select aria-label="Filter by project" value={project} onChange={(e) => setProject(e.target.value)} className={`${toolbarSelectClass} flex-1 min-w-0 max-w-[180px]`}>
+            <option value="all">All projects</option>
+            {projectsInInbox.map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      <ul className="flex-1 overflow-y-auto">
+        <li className="list-none">
+          <PhoneAlertsCard place="inbox" />
+        </li>
+        {visible.length === 0 ? (
+          <li className="text-sm text-fg-muted text-center py-20 px-6">
+            {filter === 'unread' ? 'No unread notifications.' : "You're all caught up."}
+            <span className="block text-xs text-fg-faint mt-2">Assignments, @mentions, comments on your tasks and reminders show up here.</span>
+          </li>
+        ) : (
+          visible.map((notif) => (
+            <li key={notif.id} className="group border-b border-line">
+              <div className={`flex items-start gap-3 px-4 py-3 hover:bg-subtle ${notif.read ? '' : 'bg-accent-soft/40'}`}>
+                <span aria-hidden="true" className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${notif.read ? 'bg-transparent' : TYPE_DOT[notif.type]}`} />
+                <button onClick={() => handleOpen(notif)} className="flex-1 text-left min-w-0">
+                  <div className={`text-sm ${notif.read ? 'text-fg-muted' : 'text-fg font-medium'}`}>
+                    {!notif.read && <span className="sr-only">Unread: </span>}
+                    {notif.title}
+                  </div>
+                  <div className="text-meta text-fg-muted mt-0.5 leading-snug break-words">{notif.message}</div>
+                  <div className="text-xs text-fg-faint mt-1">
+                    {timeAgo(notif.timestamp)}
+                    {notif.projectName && ` · ${notif.projectName}`}
+                  </div>
+                </button>
+                {!notif.read && (
+                  <button
+                    onClick={() => markNotificationRead(notif.id)}
+                    className="w-10 h-10 pointer-fine:w-7 pointer-fine:h-7 flex items-center justify-center rounded-md text-fg-faint hover:text-fg hover:bg-hover hover-reveal"
+                    aria-label={`Mark "${notif.title}" as read`}
+                  >
+                    <Check size={14} />
+                  </button>
+                )}
+              </div>
+            </li>
+          ))
+        )}
+        {hasMoreNotifications && (
+          <li className="p-3 flex justify-center">
+            <button
+              onClick={() => {
+                setLoadingMore(true);
+                loadMoreNotifications().finally(() => setLoadingMore(false));
+              }}
+              disabled={loadingMore}
+              className="h-10 pointer-fine:h-7 px-3 rounded-md border border-line text-meta text-fg-muted hover:text-fg hover:bg-hover disabled:opacity-50"
+            >
+              {loadingMore ? 'Loading…' : 'Load older notifications'}
+            </button>
+          </li>
+        )}
+      </ul>
+    </>
+  );
+
+  return { notificationCount, markAllNotificationsRead, showPrefs, setShowPrefs, body };
+}
+
+/** Full-page notifications view (used seamlessly from mobile bottom nav & /notifications). */
+export const NotificationsView: React.FC = () => {
+  const { notificationCount, markAllNotificationsRead, showPrefs, setShowPrefs, body } = useNotificationsPanel();
+  return (
+    <PageShell
+      title={showPrefs ? 'Notification settings' : 'Notifications'}
+      width="narrow"
+      actions={
+        <div className="flex items-center gap-2">
+          {!showPrefs && notificationCount > 0 && (
+            <Button variant="secondary" size="sm" onClick={markAllNotificationsRead}>
+              Mark all read
+            </Button>
+          )}
+          {!showPrefs && (
+            <Button variant="secondary" size="sm" onClick={() => setShowPrefs(true)}>
+              <Settings size={14} /> Settings
+            </Button>
+          )}
+        </div>
+      }
+    >
+      <div className="border border-line rounded-lg overflow-hidden bg-surface flex flex-col">
+        {body}
+      </div>
+    </PageShell>
+  );
+};
+
+export const NotificationsDrawer: React.FC = () => {
+  const { isNotificationsOpen, setIsNotificationsOpen } = useApp();
+  const ref = useRef<HTMLDivElement>(null);
+  const { notificationCount, markAllNotificationsRead, showPrefs, setShowPrefs, body } = useNotificationsPanel(() => {
+    setIsNotificationsOpen(false);
+    setShowPrefs(false);
+  });
+  const close = () => {
+    setIsNotificationsOpen(false);
+    setShowPrefs(false);
+  };
+  useDialogBehavior(isNotificationsOpen, close, ref);
+
+  if (!isNotificationsOpen) return null;
 
   return (
     <div className="fixed inset-0 bg-overlay z-50 flex justify-end animate-fade-in" onMouseDown={(e) => e.target === e.currentTarget && close()}>
@@ -203,88 +331,7 @@ export const NotificationsDrawer: React.FC = () => {
             </button>
           </div>
         </div>
-
-        {showPrefs ? (
-          <Preferences onBack={() => setShowPrefs(false)} />
-        ) : (
-          <>
-            <div className="px-4 py-2.5 border-b border-line flex flex-wrap items-center gap-2">
-              <Segmented
-                label="Filter notifications"
-                value={filter}
-                onChange={setFilter}
-                options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'unread', label: `Unread${notificationCount ? ` (${notificationCount})` : ''}` },
-                ]}
-              />
-              {projectsInInbox.length > 1 && (
-                <select aria-label="Filter by project" value={project} onChange={(e) => setProject(e.target.value)} className={`${toolbarSelectClass} flex-1 min-w-0 max-w-[180px]`}>
-                  <option value="all">All projects</option>
-                  {projectsInInbox.map(([id, name]) => (
-                    <option key={id} value={id}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            <ul className="flex-1 overflow-y-auto">
-              <li className="list-none">
-                <PhoneAlertsCard place="inbox" />
-              </li>
-              {visible.length === 0 ? (
-                <li className="text-sm text-fg-muted text-center py-20 px-6">
-                  {filter === 'unread' ? 'No unread notifications.' : "You're all caught up."}
-                  <span className="block text-xs text-fg-faint mt-2">Assignments, @mentions, comments on your tasks and reminders show up here.</span>
-                </li>
-              ) : (
-                visible.map((notif) => (
-                  <li key={notif.id} className="group border-b border-line">
-                    <div className={`flex items-start gap-3 px-4 py-3 hover:bg-subtle ${notif.read ? '' : 'bg-accent-soft/40'}`}>
-                      <span aria-hidden="true" className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${notif.read ? 'bg-transparent' : TYPE_DOT[notif.type]}`} />
-                      <button onClick={() => handleOpen(notif)} className="flex-1 text-left min-w-0">
-                        <div className={`text-sm ${notif.read ? 'text-fg-muted' : 'text-fg font-medium'}`}>
-                          {!notif.read && <span className="sr-only">Unread: </span>}
-                          {notif.title}
-                        </div>
-                        <div className="text-meta text-fg-muted mt-0.5 leading-snug break-words">{notif.message}</div>
-                        <div className="text-xs text-fg-faint mt-1">
-                          {timeAgo(notif.timestamp)}
-                          {notif.projectName && ` · ${notif.projectName}`}
-                        </div>
-                      </button>
-                      {!notif.read && (
-                        <button
-                          onClick={() => markNotificationRead(notif.id)}
-                          className="w-10 h-10 pointer-fine:w-7 pointer-fine:h-7 flex items-center justify-center rounded-md text-fg-faint hover:text-fg hover:bg-hover hover-reveal"
-                          aria-label={`Mark "${notif.title}" as read`}
-                        >
-                          <Check size={14} />
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))
-              )}
-              {hasMoreNotifications && (
-                <li className="p-3 flex justify-center">
-                  <button
-                    onClick={() => {
-                      setLoadingMore(true);
-                      loadMoreNotifications().finally(() => setLoadingMore(false));
-                    }}
-                    disabled={loadingMore}
-                    className="h-10 pointer-fine:h-7 px-3 rounded-md border border-line text-meta text-fg-muted hover:text-fg hover:bg-hover disabled:opacity-50"
-                  >
-                    {loadingMore ? 'Loading…' : 'Load older notifications'}
-                  </button>
-                </li>
-              )}
-            </ul>
-          </>
-        )}
+        {body}
       </div>
     </div>
   );

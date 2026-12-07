@@ -66,7 +66,7 @@ export const PROJECT_STAGES = ['planning', 'in_progress', 'review', 'delivered']
 export type ProjectStage = (typeof PROJECT_STAGES)[number];
 
 // Built-in (non-project) workspace views. Anything else in activeTabId is a project id.
-export const SYSTEM_TABS = ['dashboard', 'directory', 'tasks', 'messages', 'clients', 'team', 'admin'] as const;
+export const SYSTEM_TABS = ['dashboard', 'directory', 'tasks', 'messages', 'notifications', 'clients', 'team', 'admin'] as const;
 export type SystemTab = (typeof SYSTEM_TABS)[number];
 
 export function isSystemTab(tabId: string): tabId is SystemTab {

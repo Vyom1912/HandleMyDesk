@@ -141,7 +141,7 @@ export const ProjectDirectoryView: React.FC = () => {
       }
     >
       <div className="space-y-2 mb-4">
-        <div className={`${mobileFiltersOpen ? 'grid grid-cols-2' : 'hidden'} sm:flex sm:flex-wrap items-center gap-2`}>
+        <div className="flex flex-wrap items-center gap-2">
           <SearchInput value={search} onChange={setSearch} placeholder="Search project name, client, code or lead…" label="Search projects" className="w-full sm:w-80" />
           <Segmented label="Scope" value={scope} onChange={setScope} options={scopes} />
           <button
