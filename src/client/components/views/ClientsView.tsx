@@ -7,6 +7,7 @@ import { Modal, useDirty } from '../ui/Modal';
 import { Field, inputClass, selectClass, Button, IconButton, SearchInput, toolbarSelectClass } from '../ui/Field';
 import { RichTextEditor } from '../ui/RichTextEditor';
 import { StatusBadge } from '../ui/Badges';
+import { ListSkeleton } from '../ui/Skeleton';
 import { PageShell } from '../layout/PageShell';
 
 type ClientForm = Pick<Client, 'name' | 'company' | 'industry' | 'contactPerson' | 'email' | 'phone' | 'status' | 'website' | 'notes'> & {
@@ -172,13 +173,11 @@ export const ClientsView: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="py-16 text-center text-sm text-fg-muted" role="status">
-          Loading clients…
-        </div>
+        <ListSkeleton rows={6} label="Loading clients" />
       ) : visible.length === 0 ? (
-        <div className="py-16 text-center text-sm text-fg-muted border border-dashed border-line-strong rounded-lg">No clients found.</div>
+        <div className="py-16 text-center text-sm text-fg-muted border border-dashed border-line-strong rounded-lg animate-page-enter">No clients found.</div>
       ) : (
-        <div className="border border-line rounded-lg overflow-hidden">
+        <div className="border border-line rounded-lg overflow-hidden animate-page-enter">
           <div className="hidden lg:grid grid-cols-[minmax(0,1fr)_minmax(0,200px)_100px_minmax(0,220px)_110px_32px] gap-3 px-3 h-8 items-center bg-subtle border-b border-line text-xs font-medium text-fg-faint">
             <span>Client</span>
             <span>Contact</span>

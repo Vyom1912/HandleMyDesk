@@ -8,6 +8,7 @@ import { Task } from '../../../types';
 import { api } from '../../services/api';
 import { Avatar, PriorityBadge, StatusBadge, formatDate, isOverdue } from '../ui/Badges';
 import { SearchInput, Segmented, toolbarSelectClass } from '../ui/Field';
+import { ListSkeleton } from '../ui/Skeleton';
 import { PageShell } from '../layout/PageShell';
 
 const PRIORITY_RANK = { urgent: 0, high: 1, medium: 2, low: 3 };
@@ -107,13 +108,11 @@ export const GlobalTasksView: React.FC = () => {
       </div>
 
       {loading ? (
-        <div className="py-16 text-center text-sm text-fg-muted" role="status">
-          Loading tasks…
-        </div>
+        <ListSkeleton rows={6} label="Loading tasks" />
       ) : groups.length === 0 ? (
-        <div className="py-16 text-center text-sm text-fg-muted border border-dashed border-line-strong rounded-lg">No tasks here. Nice work.</div>
+        <div className="py-16 text-center text-sm text-fg-muted border border-dashed border-line-strong rounded-lg animate-page-enter">No tasks here. Nice work.</div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-8 animate-page-enter">
           {groups.map((g) => (
             <section key={g.name} aria-labelledby={`bucket-${g.name}`}>
               <h2 id={`bucket-${g.name}`} className={`text-meta font-medium mb-1.5 ${g.name === 'Overdue' ? 'text-tone-red-fg' : 'text-fg-muted'}`}>

@@ -316,22 +316,22 @@ tbody tr:hover {
   align-items: center;
   justify-content: center;
 }
+.hmd-halo {
+  position: absolute;
+  inset: -14px;
+  border-radius: 32px;
+  background: radial-gradient(circle, rgb(43 99 217 / 0.16) 0%, rgb(43 99 217 / 0) 70%);
+  animation: hmd-halo-breathe 2.6s ease-in-out infinite;
+  pointer-events: none;
+}
 .hmd-loader-svg {
   overflow: visible;
-  filter: drop-shadow(0 10px 24px rgb(43 99 217 / 0.16));
+  filter: drop-shadow(0 10px 22px rgb(0 0 0 / 0.16));
 }
 .hmd-squircle-trace {
-  stroke-dasharray: 96 244;
+  stroke-dasharray: 82 266;
   stroke-dashoffset: 0;
-  animation: hmd-trace 2.1s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-.hmd-desk-back-1 {
-  transform-origin: 60px 60px;
-  animation: hmd-card-float 2.6s ease-in-out infinite;
-}
-.hmd-desk-back-2 {
-  transform-origin: 60px 60px;
-  animation: hmd-card-float 2.6s ease-in-out 0.35s infinite;
+  animation: hmd-trace 1.9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 .hmd-tile-core {
   transform-origin: 60px 60px;
@@ -346,53 +346,45 @@ tbody tr:hover {
 .hmd-word-3 {
   animation: hmd-word-pulse 2.4s ease-in-out 0.5s infinite;
 }
-.hmd-tab-bar-1 {
-  animation: hmd-tab-slide 1.8s ease-in-out 0s infinite;
-}
-.hmd-tab-bar-2 {
-  animation: hmd-tab-slide 1.8s ease-in-out 0.22s infinite;
-}
-.hmd-tab-bar-3 {
-  animation: hmd-tab-slide 1.8s ease-in-out 0.44s infinite;
+.hmd-beam-glide {
+  width: 42%;
+  animation: hmd-beam 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 .hmd-sheen {
-  animation: hmd-sheen-sweep 2.6s ease-in-out infinite;
+  animation: hmd-sheen-sweep 2.8s ease-in-out infinite;
 }
 @keyframes hmd-trace {
-  0% { stroke-dashoffset: 340; }
+  0% { stroke-dashoffset: 348; }
   100% { stroke-dashoffset: 0; }
 }
 @keyframes hmd-breathe {
   0%, 100% { transform: scale(0.985); }
   50% { transform: scale(1.015); }
 }
-@keyframes hmd-card-float {
-  0%, 100% { transform: translateY(0px); opacity: 0.55; }
-  50% { transform: translateY(-2.5px); opacity: 0.9; }
+@keyframes hmd-halo-breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.55; }
+  50% { transform: scale(1.08); opacity: 1; }
 }
 @keyframes hmd-word-pulse {
   0%, 100% { opacity: 0.86; }
   45% { opacity: 1; }
 }
-@keyframes hmd-tab-slide {
-  0%, 100% { transform: scaleX(0.65); opacity: 0.35; }
-  50% { transform: scaleX(1.15); opacity: 1; }
+@keyframes hmd-beam {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(260%); }
 }
 @keyframes hmd-sheen-sweep {
   0% { transform: translateX(-65px) rotate(24deg); }
   60%, 100% { transform: translateX(155px) rotate(24deg); }
 }
 @media (prefers-reduced-motion: reduce) {
+  .hmd-halo,
   .hmd-squircle-trace,
-  .hmd-desk-back-1,
-  .hmd-desk-back-2,
   .hmd-tile-core,
   .hmd-word-1,
   .hmd-word-2,
   .hmd-word-3,
-  .hmd-tab-bar-1,
-  .hmd-tab-bar-2,
-  .hmd-tab-bar-3,
+  .hmd-beam-glide,
   .hmd-sheen {
     animation: none !important;
   }
