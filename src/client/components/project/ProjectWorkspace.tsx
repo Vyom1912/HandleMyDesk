@@ -16,6 +16,7 @@ import {
 } from '../../../types';
 import { api } from '../../services/api';
 import { useApp, canManage as canManageProject } from '../../context/AppContext';
+import { useOffice } from '../../services/office';
 import { ProjectContext, ProjectContextValue, ProjectResource } from './ProjectContext';
 import { StatusBadge, PriorityBadge } from '../ui/Badges';
 import { TopBar } from '../layout/PageShell';
@@ -80,6 +81,7 @@ const ENDPOINTS: Record<ProjectResource, string> = {
 };
 
 export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId }) => {
+  const office = useOffice();
   const { currentUser, route, openProject, navigate, showToast, deleteWithUndo, subscribe, refreshProjects, favoriteIds, toggleFavorite } = useApp();
   const activeSection: ProjectSection = route.view === 'project' ? route.section : 'overview';
   const openTaskId = route.view === 'project' ? route.taskId : undefined;
@@ -278,7 +280,8 @@ export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId })
   };
 
   const openCount = tasks.filter((t) => t.status !== 'done').length;
-  const sections: Array<{ id: ProjectSection; label: string; count?: number }> = [
+  const hidden = new Set(office?.hiddenSections ?? []);
+  const allSections: Array<{ id: ProjectSection; label: string; count?: number }> = [
     { id: 'overview', label: 'Overview' },
     { id: 'tasks', label: 'Tasks', count: openCount },
     { id: 'kanban', label: 'Board' },
@@ -293,6 +296,7 @@ export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId })
     { id: 'activity', label: 'Activity' },
     { id: 'settings', label: 'Settings' },
   ];
+  const sections = allSections.filter((s) => !hidden.has(s.id));
 
   const Section = SECTION_COMPONENTS[activeSection];
   const isFavorite = favoriteIds.includes(projectId);

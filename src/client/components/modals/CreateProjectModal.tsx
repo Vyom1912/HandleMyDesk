@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
+import { useOffice } from '../../services/office';
 import { Client, Project, ProjectTemplate } from '../../../types';
 import { api } from '../../services/api';
 import { Modal, useDirty } from '../ui/Modal';
@@ -11,7 +12,8 @@ const today = () => new Date().toISOString().split('T')[0];
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().split('T')[0];
 
 export const CreateProjectModal: React.FC = () => {
-  const { isCreateProjectOpen, setIsCreateProjectOpen, openProject, refreshProjects, allEmployees, currentUser, showToast } = useApp();
+  const office = useOffice();
+  const { isCreateProjectOpen, setIsCreateProjectOpen, openProject, refreshProjects, projects, allEmployees, currentUser, showToast } = useApp();
 
   const [clients, setClients] = useState<Client[]>([]);
   const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
@@ -33,6 +35,9 @@ export const CreateProjectModal: React.FC = () => {
   useEffect(() => {
     if (!isCreateProjectOpen) return;
     setSelectedTeam(currentUser ? [currentUser.id] : []);
+    if (office?.codePrefix) {
+      setCode((prev) => prev || `${office.codePrefix}${String(projects.length + 1).padStart(3, '0')}`);
+    }
     api
       .get<ProjectTemplate[]>('/api/templates')
       .then(setTemplates)

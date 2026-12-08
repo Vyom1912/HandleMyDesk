@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Download, ImagePlus, RotateCcw } from 'lucide-react';
+import { Check, Copy, Download, ImagePlus, RotateCcw, AlertTriangle } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { api } from '../../services/api';
 import { useOffice, updateOfficeBrand } from '../../services/office';
 import { BRAND_SWATCHES, applyBrandColor } from '../../services/appearance';
 import { OfficeBrand } from '../../../types';
-import { Button, Field, inputClass } from '../ui/Field';
+import { Button, Field, inputClass, selectClass } from '../ui/Field';
 import { BrandMark } from '../ui/BrandMark';
 import { Bone } from '../ui/Skeleton';
 import { AvatarCropModal } from '../modals/AvatarCropModal';
@@ -25,6 +25,28 @@ function useCopy(): [boolean, (text: string) => void] {
   return [copied, copy];
 }
 
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const m = hex.trim().match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbToHex(input: string): string | null {
+  const m = input.trim().match(/^(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})$/);
+  if (!m) return null;
+  const nums = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (nums.some((n) => n < 0 || n > 255)) return null;
+  return '#' + nums.map((n) => n.toString(16).padStart(2, '0')).join('');
+}
+
+function isTooLightForWhite(hex: string): boolean {
+  const rgb = hexToRgb(hex);
+  if (!rgb) return false;
+  const lum = (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+  return lum > 0.68;
+}
+
 /** Logo, colour and the office's own sign-in link. */
 export const BrandingSection: React.FC = () => {
   const { showToast } = useApp();
@@ -32,14 +54,28 @@ export const BrandingSection: React.FC = () => {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [cropLogoFile, setCropLogoFile] = useState<File | null>(null);
+  const [officeName, setOfficeName] = useState('');
+  const [welcomeNote, setWelcomeNote] = useState('');
   const [slug, setSlug] = useState('');
+  const [hexInput, setHexInput] = useState(BRAND_SWATCHES[0]);
+  const [rgbInput, setRgbInput] = useState('43, 99, 217');
+  const [copiedHex, copyHex] = useCopy();
+  const [copiedRgb, copyRgb] = useCopy();
   const [copied, copy] = useCopy();
 
   useEffect(() => {
-    if (office) setSlug(office.slug);
-  }, [office?.slug]);
+    if (office) {
+      setOfficeName(office.name);
+      setWelcomeNote(office.welcomeNote ?? '');
+      setSlug(office.slug);
+      const c = office.color ?? BRAND_SWATCHES[0];
+      setHexInput(c.toUpperCase());
+      const rgb = hexToRgb(c);
+      if (rgb) setRgbInput(`${rgb.r}, ${rgb.g}, ${rgb.b}`);
+    }
+  }, [office]);
 
-  const save = async (patch: { color?: string | null; slug?: string }, done?: string) => {
+  const save = async (patch: Partial<Omit<OfficeBrand, 'color'>> & { color?: string | null }, done?: string) => {
     setBusy(true);
     try {
       updateOfficeBrand(await api.put<OfficeBrand>('/api/office/brand', patch));
@@ -113,6 +149,46 @@ export const BrandingSection: React.FC = () => {
         </div>
       ) : (
         <div className="mt-4 space-y-6">
+          {/* Office Name & Welcome Note */}
+          <form
+            className="p-4 rounded-lg border border-line space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              save({ name: officeName, welcomeNote }, 'Office identity saved');
+            }}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field label="Office / company name" required>
+                <input
+                  required
+                  maxLength={80}
+                  className={inputClass}
+                  value={officeName}
+                  onChange={(e) => setOfficeName(e.target.value)}
+                />
+              </Field>
+              <Field label="Sign-in welcome note (optional)" hint="Shown under the logo on your sign-in page">
+                <input
+                  maxLength={160}
+                  className={inputClass}
+                  value={welcomeNote}
+                  onChange={(e) => setWelcomeNote(e.target.value)}
+                  placeholder="e.g. Welcome to Acme Studio Workspace"
+                />
+              </Field>
+            </div>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                size="sm"
+                variant="secondary"
+                disabled={busy || !officeName.trim() || (officeName.trim() === office.name && welcomeNote.trim() === (office.welcomeNote ?? ''))}
+              >
+                Save identity
+              </Button>
+            </div>
+          </form>
+
           {/* Logo */}
           <div className="flex flex-wrap items-center gap-4 p-4 rounded-lg border border-line">
             <div className="w-[180px] h-12 flex items-center">
@@ -192,6 +268,71 @@ export const BrandingSection: React.FC = () => {
                 </Button>
               )}
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1.5 px-2.5 h-9 rounded-md border border-line bg-subtle">
+                <span className="text-xs font-medium text-fg-faint">HEX</span>
+                <input
+                  aria-label="HEX colour code"
+                  className="w-20 bg-transparent font-mono text-meta text-fg uppercase focus:outline-none"
+                  value={hexInput}
+                  maxLength={7}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setHexInput(v);
+                    const rgb = hexToRgb(v);
+                    if (rgb) {
+                      const normalized = `#${v.replace(/^#/, '').toLowerCase()}`;
+                      setRgbInput(`${rgb.r}, ${rgb.g}, ${rgb.b}`);
+                      pickCustom(normalized);
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => copyHex(hexInput.startsWith('#') ? hexInput : `#${hexInput}`)}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs text-fg-muted hover:text-fg hover:bg-hover"
+                  title="Copy HEX code"
+                >
+                  {copiedHex ? <Check size={12} className="text-tone-green-fg" /> : <Copy size={12} />}
+                  <span>{copiedHex ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+
+              <div className="flex items-center gap-1.5 px-2.5 h-9 rounded-md border border-line bg-subtle">
+                <span className="text-xs font-medium text-fg-faint">RGB</span>
+                <input
+                  aria-label="RGB colour code"
+                  className="w-28 bg-transparent font-mono text-meta text-fg focus:outline-none"
+                  value={rgbInput}
+                  placeholder="43, 99, 217"
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setRgbInput(v);
+                    const hex = rgbToHex(v);
+                    if (hex) {
+                      setHexInput(hex.toUpperCase());
+                      pickCustom(hex);
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  onClick={() => copyRgb(`rgb(${rgbInput})`)}
+                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs text-fg-muted hover:text-fg hover:bg-hover"
+                  title="Copy RGB code"
+                >
+                  {copiedRgb ? <Check size={12} className="text-tone-green-fg" /> : <Copy size={12} />}
+                  <span>{copiedRgb ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+
+            {isTooLightForWhite(current ?? BRAND_SWATCHES[0]) && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-tone-amber-fg">
+                <AlertTriangle size={13} /> This colour is quite bright—white button text may be harder to read.
+              </p>
+            )}
+
             <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Preview">
               <span className="text-xs text-fg-faint">Preview:</span>
               <span className="inline-flex items-center h-7 px-2.5 rounded-md bg-accent text-on-accent text-meta font-medium">Button</span>
@@ -332,6 +473,143 @@ export const ExportSection: React.FC = () => {
           </button>
         ))}
       </div>
+    </section>
+  );
+};
+
+const CURRENCIES = [
+  { value: '$', label: '$ (USD)' },
+  { value: '₹', label: '₹ (INR)' },
+  { value: '€', label: '€ (EUR)' },
+  { value: '£', label: '£ (GBP)' },
+  { value: 'AED ', label: 'AED' },
+  { value: 'A$', label: 'A$ (AUD)' },
+  { value: 'C$', label: 'C$ (CAD)' },
+];
+
+const OPTIONAL_MODULES = [
+  { id: 'deliverables', label: 'Deliverables' },
+  { id: 'timeline', label: 'Milestones' },
+  { id: 'kanban', label: 'Board (Kanban)' },
+  { id: 'calendar', label: 'Calendar' },
+  { id: 'files', label: 'Files' },
+  { id: 'notes', label: 'Notes' },
+  { id: 'links', label: 'Links' },
+  { id: 'clients', label: 'Clients directory' },
+];
+
+/** Company-wide defaults: project code prefix, currency, budget visibility and enabled modules. */
+export const OfficeDefaultsSection: React.FC = () => {
+  const { showToast } = useApp();
+  const office = useOffice();
+  const [codePrefix, setCodePrefix] = useState('');
+  const [currency, setCurrency] = useState('$');
+  const [hideBudgets, setHideBudgets] = useState(false);
+  const [hiddenSections, setHiddenSections] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!office) return;
+    setCodePrefix(office.codePrefix ?? '');
+    setCurrency(office.currency ?? '$');
+    setHideBudgets(Boolean(office.hideBudgetsForMembers));
+    setHiddenSections(office.hiddenSections ?? []);
+  }, [office]);
+
+  if (!office) return null;
+
+  const toggleModule = (id: string) => {
+    setHiddenSections((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const saveDefaults = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const updated = await api.put<OfficeBrand>('/api/office/brand', {
+        codePrefix,
+        currency,
+        hideBudgetsForMembers: hideBudgets,
+        hiddenSections,
+      });
+      updateOfficeBrand(updated);
+      showToast('Office defaults saved', 'success');
+    } catch (err: any) {
+      showToast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="mb-10" aria-labelledby="defaults-heading">
+      <h2 id="defaults-heading" className="text-base font-semibold text-fg">
+        Office defaults &amp; visibility
+      </h2>
+      <p className="text-sm text-fg-muted mt-1">Customize project code formatting, currency, and which sections appear for your team.</p>
+
+      <form onSubmit={saveDefaults} className="mt-4 space-y-5 p-4 rounded-lg border border-line">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <Field label="Default project code prefix" hint="Auto-suggested on new projects (e.g. BN-, ACME-)">
+            <input
+              className={`${inputClass} font-mono uppercase placeholder:normal-case`}
+              value={codePrefix}
+              maxLength={12}
+              placeholder="e.g. BN-"
+              onChange={(e) => setCodePrefix(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
+            />
+          </Field>
+          <Field label="Office currency">
+            <select className={selectClass} value={currency} onChange={(e) => setCurrency(e.target.value)}>
+              {CURRENCIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        <label className="flex items-start gap-3 p-3 rounded-md bg-subtle/60 border border-line cursor-pointer">
+          <input
+            type="checkbox"
+            checked={hideBudgets}
+            onChange={(e) => setHideBudgets(e.target.checked)}
+            className="mt-0.5 accent-[var(--accent)]"
+          />
+          <span>
+            <span className="block text-sm font-medium text-fg">Hide budgets &amp; billing from regular members</span>
+            <span className="block text-xs text-fg-faint">Only Admins and Project Leads will see project budgets, spent amounts, and client billing totals.</span>
+          </span>
+        </label>
+
+        <div>
+          <div className="text-sm font-medium text-fg">Visible modules</div>
+          <p className="text-xs text-fg-faint mt-0.5">Uncheck any section your office does not use to keep the workspace simpler.</p>
+          <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {OPTIONAL_MODULES.map((m) => {
+              const enabled = !hiddenSections.includes(m.id);
+              return (
+                <label key={m.id} className="flex items-center gap-2 px-2.5 py-2 rounded-md border border-line hover:bg-subtle cursor-pointer text-sm text-fg">
+                  <input
+                    type="checkbox"
+                    checked={enabled}
+                    onChange={() => toggleModule(m.id)}
+                    className="accent-[var(--accent)]"
+                  />
+                  <span>{m.label}</span>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Saving…' : 'Save defaults'}
+          </Button>
+        </div>
+      </form>
     </section>
   );
 };

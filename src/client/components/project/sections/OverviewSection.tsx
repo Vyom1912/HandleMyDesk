@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pencil, Plus, ExternalLink, Check } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
+import { useOffice } from '../../../services/office';
 import { useProject } from '../ProjectContext';
 import { api } from '../../../services/api';
 import { Project, Task, ProjectLink, ProjectStage } from '../../../../types';
@@ -58,7 +59,10 @@ export const stageOf = (p: Project): ProjectStage => p.stage ?? (p.status === 'c
 /** Where the project is, as four steps. The lead (or an admin) clicks a step to move it. */
 const StageTracker: React.FC = () => {
   const { projectId, project, setProject, canManage } = useProject();
-  const { showToast } = useApp();
+  const office = useOffice();
+  const { currentUser, showToast } = useApp();
+  const currency = office?.currency ?? '$';
+  const showBudget = !office?.hideBudgetsForMembers || canManage || currentUser?.role === 'admin' || currentUser?.role === 'pm';
   const current = STAGES.findIndex((s) => s.value === stageOf(project));
 
   const move = async (stage: ProjectStage) => {
@@ -256,7 +260,11 @@ const Property: React.FC<{ label: string; children: React.ReactNode }> = ({ labe
 );
 
 export const OverviewSection: React.FC = () => {
-  const { project, tasks, milestones, teamMembers, activities, goToSection, updateTask, openTaskEditor } = useProject();
+  const { project, tasks, milestones, teamMembers, activities, goToSection, updateTask, openTaskEditor, canManage } = useProject();
+  const office = useOffice();
+  const { currentUser } = useApp();
+  const currency = office?.currency ?? '$';
+  const showBudget = !office?.hideBudgetsForMembers || canManage || currentUser?.role === 'admin' || currentUser?.role === 'pm';
 
   const health = projectHealth(project, tasks);
   const openTasks = tasks.filter((t) => t.status !== 'done');
@@ -408,14 +416,16 @@ export const OverviewSection: React.FC = () => {
             <Property label="Timeline">
               {formatDate(project.startDate)} → <span className={isOverdue(project.targetDate, project.status === 'completed') ? 'text-tone-red-fg' : ''}>{formatDate(project.targetDate)}</span>
             </Property>
-            <Property label="Budget">
-              <span className="tabular-nums">
-                ${project.spent.toLocaleString()} <span className="text-fg-faint">of ${project.budget.toLocaleString()}</span>
-              </span>
-              <div className="mt-1.5 h-1 rounded-full bg-hover overflow-hidden" aria-label={`${budgetPct}% of budget spent`}>
-                <div className={`h-full ${budgetPct > 100 ? 'bg-tone-red-fg' : 'bg-fg-faint'}`} style={{ width: `${Math.min(100, budgetPct)}%` }} />
-              </div>
-            </Property>
+            {showBudget && (
+              <Property label="Budget">
+                <span className="tabular-nums">
+                  {currency}{project.spent.toLocaleString()} <span className="text-fg-faint">of {currency}{project.budget.toLocaleString()}</span>
+                </span>
+                <div className="mt-1.5 h-1 rounded-full bg-hover overflow-hidden" aria-label={`${budgetPct}% of budget spent`}>
+                  <div className={`h-full ${budgetPct > 100 ? 'bg-tone-red-fg' : 'bg-fg-faint'}`} style={{ width: `${Math.min(100, budgetPct)}%` }} />
+                </div>
+              </Property>
+            )}
             <Property label="Team">
               <button onClick={() => goToSection('team')} className="flex items-center -space-x-1.5 hover:opacity-80 py-2.5 -my-2.5 pointer-fine:py-0 pointer-fine:my-0" aria-label={`${teamMembers.length} team members, view team`}>
                 {teamMembers.slice(0, 6).map((m) => (

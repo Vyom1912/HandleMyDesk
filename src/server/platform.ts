@@ -46,6 +46,11 @@ interface OfficeRecord {
   slug?: string;
   color?: string;
   logo?: string;
+  welcomeNote?: string;
+  codePrefix?: string;
+  currency?: string;
+  hideBudgetsForMembers?: boolean;
+  hiddenSections?: string[];
 }
 
 /** A "Forgot password?" email link. Only a hash of the secret in the link is kept. */
@@ -377,7 +382,18 @@ function summarize(office: OfficeRecord): OfficeSummary {
 
 // ----- Branding -----
 const logoUrlOf = (o: OfficeRecord) => (o.logo ? `/api/brand-logo/${encodeURIComponent(o.id)}/${o.logo}` : undefined);
-const brandOf = (o: OfficeRecord): OfficeBrand => ({ id: o.id, name: o.name, slug: o.slug!, color: o.color, logoUrl: logoUrlOf(o) });
+const brandOf = (o: OfficeRecord): OfficeBrand => ({
+  id: o.id,
+  name: o.name,
+  slug: o.slug!,
+  color: o.color,
+  logoUrl: logoUrlOf(o),
+  ...(o.welcomeNote ? { welcomeNote: o.welcomeNote } : {}),
+  ...(o.codePrefix ? { codePrefix: o.codePrefix } : {}),
+  ...(o.currency ? { currency: o.currency } : {}),
+  ...(o.hideBudgetsForMembers ? { hideBudgetsForMembers: true } : {}),
+  ...(o.hiddenSections?.length ? { hiddenSections: o.hiddenSections } : {}),
+});
 const brandDir = (tenant: Tenant) => path.join(tenant.uploadsDir, 'brand');
 const LOGO_TYPES: Record<string, string> = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp' };
 const logoUpload = multer({
@@ -672,6 +688,31 @@ export function registerPlatformRoutes(app: express.Express, notify: Notifier) {
         if (body.color === null || body.color === '') office.color = undefined;
         else if (typeof body.color === 'string' && /^#[0-9a-f]{6}$/i.test(body.color)) office.color = body.color.toLowerCase();
         else throw new PlatformError(400, 'Colour must look like #2b63d9');
+      }
+      if (body.name !== undefined) {
+        const name = String(body.name).trim();
+        if (!name || name.length > 80) throw new PlatformError(400, 'Office name must be 1–80 characters');
+        office.name = name;
+      }
+      if (body.welcomeNote !== undefined) {
+        const note = String(body.welcomeNote).trim().slice(0, 160);
+        office.welcomeNote = note || undefined;
+      }
+      if (body.codePrefix !== undefined) {
+        const prefix = String(body.codePrefix).trim().toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 12);
+        office.codePrefix = prefix || undefined;
+      }
+      if (body.currency !== undefined) {
+        const cur = String(body.currency).trim().slice(0, 6);
+        office.currency = cur || undefined;
+      }
+      if (body.hideBudgetsForMembers !== undefined) {
+        office.hideBudgetsForMembers = Boolean(body.hideBudgetsForMembers);
+      }
+      if (body.hiddenSections !== undefined) {
+        if (!Array.isArray(body.hiddenSections)) throw new PlatformError(400, 'Invalid hiddenSections');
+        const allowed = new Set(['deliverables', 'timeline', 'links', 'notes', 'files', 'calendar', 'kanban', 'clients']);
+        office.hiddenSections = body.hiddenSections.map((s: unknown) => String(s)).filter((s: string) => allowed.has(s));
       }
       if (body.slug !== undefined) {
         const slug = String(body.slug).trim().toLowerCase();

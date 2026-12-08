@@ -185,7 +185,9 @@ export const LoginView: React.FC = () => {
         <div className="mb-8">
           <BrandMark brand={brand} className="mb-6" />
           <h1 className="text-2xl font-semibold tracking-tight text-fg">Sign in to {brand?.name ?? 'HandleMyDesk'}</h1>
-          <p className="text-sm text-fg-muted mt-1">{sso.enabled ? `Use your ${sso.label} account, or your HandleMyDesk password.` : 'Use your work email and password.'}</p>
+          <p className="text-sm text-fg-muted mt-1">
+            {brand?.welcomeNote || (sso.enabled ? `Use your ${sso.label} account, or your HandleMyDesk password.` : 'Use your work email and password.')}
+          </p>
         </div>
 
         {sso.enabled && (

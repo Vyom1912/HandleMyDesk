@@ -303,6 +303,11 @@ export interface OfficeBrand {
   /** #rrggbb, replaces the blue accent colour */
   color?: string;
   logoUrl?: string;
+  welcomeNote?: string;
+  codePrefix?: string;
+  currency?: string;
+  hideBudgetsForMembers?: boolean;
+  hiddenSections?: string[];
 }
 
 export interface OwnerProfile {

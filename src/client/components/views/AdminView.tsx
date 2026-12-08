@@ -6,7 +6,7 @@ import { BackupInfo, ProjectTemplate } from '../../../types';
 import { Button } from '../ui/Field';
 import { formatDateTime, timeAgo } from '../ui/Badges';
 import { PageShell } from '../layout/PageShell';
-import { BrandingSection, ExportSection } from './AdminSections';
+import { BrandingSection, ExportSection, OfficeDefaultsSection } from './AdminSections';
 import { ListSkeleton } from '../ui/Skeleton';
 
 const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
@@ -131,8 +131,11 @@ const AuditLogSection: React.FC = () => {
   );
 };
 
+type AdminTab = 'branding' | 'defaults' | 'templates' | 'data';
+
 export const AdminView: React.FC = () => {
   const { currentUser, navigate, showToast } = useApp();
+  const [tab, setTab] = useState<AdminTab>('branding');
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [directory, setDirectory] = useState('');
   const [keep, setKeep] = useState(30);
@@ -187,23 +190,67 @@ export const AdminView: React.FC = () => {
 
   const newest = backups[0];
 
+  const TABS: Array<{ id: AdminTab; label: string }> = [
+    { id: 'branding', label: 'Branding & Colour' },
+    { id: 'defaults', label: 'Office Defaults' },
+    { id: 'templates', label: 'Templates & Sign-in' },
+    { id: 'data', label: 'Data, Backups & Audit' },
+  ];
+
   return (
-    <PageShell eyebrow="System" title="Admin" description="Workspace administration" width="narrow">
-      <section className="mb-10">
-        <h2 className="text-base font-semibold text-fg">People</h2>
-        <p className="text-sm text-fg-muted mt-1">Add people, change roles, reset passwords and deactivate accounts from the Team page.</p>
-        <Button variant="secondary" className="mt-3" onClick={() => navigate({ view: 'team' })}>
-          Manage people
-        </Button>
-      </section>
+    <PageShell eyebrow="System" title="Admin" description="Customize your office look, defaults, people and backups" width="narrow">
+      <div className="flex items-center gap-5 border-b border-line mb-6 overflow-x-auto no-scrollbar" role="tablist" aria-label="Admin sections">
+        {TABS.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(t.id)}
+              className={`relative shrink-0 h-10 px-0.5 text-sm whitespace-nowrap transition-colors ${
+                active ? 'text-fg font-semibold' : 'text-fg-muted hover:text-fg'
+              }`}
+            >
+              {t.label}
+              {active && <span aria-hidden="true" className="absolute left-0 right-0 bottom-0 h-0.5 bg-accent rounded-full" />}
+            </button>
+          );
+        })}
+      </div>
 
-      <BrandingSection />
-      <ExportSection />
-      <TemplatesSection />
-      <SignInSection />
-      <AuditLogSection />
+      {tab === 'branding' && (
+        <div className="animate-page-enter">
+          <BrandingSection />
+        </div>
+      )}
 
-      <section aria-labelledby="backups-heading">
+      {tab === 'defaults' && (
+        <div className="animate-page-enter">
+          <section className="mb-8">
+            <h2 className="text-base font-semibold text-fg">People &amp; Roles</h2>
+            <p className="text-sm text-fg-muted mt-1">Add people, change roles, reset passwords and deactivate accounts from the Team page.</p>
+            <Button variant="secondary" className="mt-3" onClick={() => navigate({ view: 'team' })}>
+              Manage people
+            </Button>
+          </section>
+          <OfficeDefaultsSection />
+        </div>
+      )}
+
+      {tab === 'templates' && (
+        <div className="animate-page-enter">
+          <TemplatesSection />
+          <SignInSection />
+        </div>
+      )}
+
+      {tab === 'data' && (
+        <div className="animate-page-enter">
+          <ExportSection />
+          <AuditLogSection />
+          <section aria-labelledby="backups-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="backups-heading" className="text-base font-semibold text-fg">
@@ -259,7 +306,9 @@ export const AdminView: React.FC = () => {
           Restoring replaces all current data, so it's done on the server: stop HandleMyDesk, run <code className="font-mono text-fg">npm run restore -- &lt;file name&gt;</code>,
           then start it again. The current data is saved first, just in case. See SETUP.md.
         </div>
-      </section>
+          </section>
+        </div>
+      )}
     </PageShell>
   );
 };

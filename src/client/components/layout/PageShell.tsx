@@ -1,5 +1,5 @@
 import React from 'react';
-import { ChevronsRight, HelpCircle, Menu, Search } from 'lucide-react';
+import { ArrowLeft, ChevronsRight, HelpCircle, Menu, Search } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { useOffice } from '../../services/office';
 import { BrandMark } from '../ui/BrandMark';
@@ -8,10 +8,10 @@ import { Avatar } from '../ui/Badges';
 /** Top bar shared by every page: branded mobile app bar + desktop breadcrumb trail & page actions. */
 export const TopBar: React.FC<{ crumbs: React.ReactNode[]; actions?: React.ReactNode }> = ({ crumbs, actions }) => {
   const office = useOffice();
-  const { currentUser, connection, sidebarCollapsed, setSidebarCollapsed, setMobileNavOpen, setIsProjectPickerOpen, setIsShortcutsOpen, setIsAccountOpen, navigate } = useApp();
+  const { currentUser, connection, sidebarCollapsed, setSidebarCollapsed, setMobileNavOpen, setIsProjectPickerOpen, setIsShortcutsOpen, setIsAccountOpen, navigate, canGoBack, goBack } = useApp();
   return (
     <header className="h-13 pointer-fine:h-11 shrink-0 flex items-center justify-between gap-2 px-3 border-b border-line bg-canvas/95 backdrop-blur">
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-1.5 min-w-0">
         <button
           onClick={() => setMobileNavOpen(true)}
           className="lg:hidden w-9 h-9 flex items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg shrink-0"
@@ -20,6 +20,17 @@ export const TopBar: React.FC<{ crumbs: React.ReactNode[]; actions?: React.React
         >
           <Menu size={18} />
         </button>
+
+        {canGoBack && (
+          <button
+            onClick={goBack}
+            className="w-9 h-9 pointer-fine:w-7 pointer-fine:h-7 flex items-center justify-center rounded-lg text-fg-muted hover:bg-hover hover:text-fg shrink-0"
+            aria-label="Go back"
+            title="Go back"
+          >
+            <ArrowLeft size={16} />
+          </button>
+        )}
 
         {/* Mobile branded header */}
         <button

@@ -194,9 +194,15 @@ body {
 
 .no-scrollbar {
   scrollbar-width: none;
+  scrollbar-gutter: auto;
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Prevent horizontal layout shift when switching between short and tall tabs/pages */
+main .overflow-y-auto {
+  scrollbar-gutter: stable;
 }
 
 /* Visible keyboard focus everywhere; in the base layer so components with their own focus style win */

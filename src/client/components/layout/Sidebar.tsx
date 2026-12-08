@@ -328,7 +328,7 @@ export const Sidebar: React.FC = () => {
 
       <div className="flex-1 overflow-y-auto px-2 pb-3">
         <ul className="mt-3 space-y-px">
-          {[...NAV, ...(currentUser?.role === 'admin' ? [{ view: 'admin' as PageView, label: 'Admin', icon: Shield }] : [])].map(({ view, label, icon: Icon }) => (
+          {[...NAV.filter((item) => !(office?.hiddenSections ?? []).includes(item.view)), ...(currentUser?.role === 'admin' ? [{ view: 'admin' as PageView, label: 'Admin', icon: Shield }] : [])].map(({ view, label, icon: Icon }) => (
             <li key={view}>
               <button onClick={() => navigate({ view })} aria-current={route.view === view ? 'page' : undefined} className={`${rowBase} ${route.view === view ? rowActive : rowIdle}`}>
                 <Icon size={15} className="shrink-0" />

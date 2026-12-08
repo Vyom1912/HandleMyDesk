@@ -142,6 +142,8 @@ interface AppContextType {
   // Navigation
   route: Route;
   navigate: (route: Route) => void;
+  canGoBack: boolean;
+  goBack: () => void;
   openProject: (projectId: string, section?: ProjectSection, taskId?: string) => void;
   // Live connection to the server: 'reconnecting' while it's down, 'offline' without a network
   connection: 'online' | 'reconnecting' | 'offline';
@@ -208,6 +210,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUnreadCount(page.unreadCount);
   };
   const [route, setRoute] = useState<Route>(() => parsePath(getCurrentPath()));
+  const historyRef = useRef<Route[]>([]);
+  const [canGoBack, setCanGoBack] = useState(false);
   const [theme, setThemeState] = useState<ThemePreference>(storedTheme);
   const [sidebarCollapsed, setSidebarCollapsedState] = useState(() => store.get(SIDEBAR_KEY) === 'collapsed');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -425,10 +429,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ---------- Navigation ----------
   const navigate = useCallback((next: Route) => {
     const targetPath = routeToPath(next);
+    const currentPath = routeToPath(routeRef.current);
+    if (currentPath !== targetPath) {
+      historyRef.current = [...historyRef.current.slice(-39), routeRef.current];
+      setCanGoBack(true);
+    }
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
     }
     setRoute(next);
+    setMobileNavOpen(false);
+  }, []);
+
+  const goBack = useCallback(() => {
+    const prev = historyRef.current.pop();
+    setCanGoBack(historyRef.current.length > 0);
+    if (!prev) {
+      window.history.back();
+      return;
+    }
+    const targetPath = routeToPath(prev);
+    if (window.location.pathname !== targetPath) {
+      window.history.replaceState(null, '', targetPath);
+    }
+    setRoute(prev);
     setMobileNavOpen(false);
   }, []);
 
@@ -635,6 +659,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         retryLoad: loadInitialData,
         route,
         navigate,
+        canGoBack,
+        goBack,
         openProject,
         theme,
         setTheme,
