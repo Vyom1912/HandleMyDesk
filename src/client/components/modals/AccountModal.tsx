@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { Camera, LogOut } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from '../ui/Modal';
 import { Field, inputClass, Button, Segmented } from '../ui/Field';
 import { Avatar, label } from '../ui/Badges';
 import { PasswordInput, guessableWords } from '../ui/PasswordInput';
+import { AvatarCropModal } from './AvatarCropModal';
 
 /** Your photo, name, title, phone and status. Email and role are set by an administrator. */
 const ProfileSection: React.FC = () => {
@@ -12,6 +13,7 @@ const ProfileSection: React.FC = () => {
   const [form, setForm] = useState({ name: currentUser?.name ?? '', title: currentUser?.title ?? '', phone: currentUser?.phone ?? '' });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -33,17 +35,26 @@ const ProfileSection: React.FC = () => {
     }
   };
 
-  const pickPhoto = async (file?: File) => {
+  const pickPhoto = (file?: File) => {
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) return showToast('Choose an image up to 2 MB', 'error');
+    if (file.size > 15 * 1024 * 1024) {
+      if (fileRef.current) fileRef.current.value = '';
+      return showToast('Choose an image up to 15 MB', 'error');
+    }
+    setCropFile(file);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const saveCroppedPhoto = async (croppedFile: File) => {
     setUploading(true);
     try {
-      await uploadAvatar(file);
+      await uploadAvatar(croppedFile);
+      setCropFile(null);
+      showToast('Profile photo updated', 'success');
     } catch (err: any) {
       showToast(err.message, 'error');
     } finally {
       setUploading(false);
-      if (fileRef.current) fileRef.current.value = '';
     }
   };
 
@@ -53,7 +64,28 @@ const ProfileSection: React.FC = () => {
         Profile
       </h3>
       <div className="flex items-center gap-4">
-        <Avatar src={currentUser.avatar} name={currentUser.name} size={56} />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={uploading}
+          className="relative group rounded-full shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          aria-label={currentUser.avatar ? 'Change profile photo' : 'Add profile photo'}
+          title={currentUser.avatar ? 'Change profile photo' : 'Add profile photo'}
+        >
+          <Avatar src={currentUser.avatar} name={currentUser.name} size={64} />
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white"
+          >
+            <Camera size={18} />
+          </span>
+          <span
+            aria-hidden="true"
+            className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-surface border border-line-strong shadow-xs flex items-center justify-center text-fg-muted group-hover:text-fg"
+          >
+            <Camera size={12} />
+          </span>
+        </button>
         <div className="min-w-0 flex-1">
           <div className="text-meta text-fg-muted truncate">{currentUser.email}</div>
           <div className="text-meta text-fg-faint">{label(currentUser.role)} · set by an administrator</div>
@@ -70,6 +102,8 @@ const ProfileSection: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <AvatarCropModal file={cropFile} onCancel={() => setCropFile(null)} onSave={saveCroppedPhoto} />
 
       <div>
         <span className="block text-meta font-medium text-fg-muted mb-1">Status</span>

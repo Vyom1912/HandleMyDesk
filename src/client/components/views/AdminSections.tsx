@@ -8,6 +8,7 @@ import { OfficeBrand } from '../../../types';
 import { Button, Field, inputClass } from '../ui/Field';
 import { BrandMark } from '../ui/BrandMark';
 import { Bone } from '../ui/Skeleton';
+import { AvatarCropModal } from '../modals/AvatarCropModal';
 
 /** Copy text, with a short "Copied" confirmation on the button. */
 function useCopy(): [boolean, (text: string) => void] {
@@ -30,6 +31,7 @@ export const BrandingSection: React.FC = () => {
   const office = useOffice();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [cropLogoFile, setCropLogoFile] = useState<File | null>(null);
   const [slug, setSlug] = useState('');
   const [copied, copy] = useCopy();
 
@@ -49,12 +51,24 @@ export const BrandingSection: React.FC = () => {
     }
   };
 
+  const pickLogo = (file?: File) => {
+    if (!file) return;
+    if (file.size > 15 * 1024 * 1024) {
+      if (fileRef.current) fileRef.current.value = '';
+      showToast('Choose an image up to 15 MB', 'error');
+      return;
+    }
+    setCropLogoFile(file);
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
   const uploadLogo = async (file: File) => {
     setBusy(true);
     try {
       const form = new FormData();
       form.append('logo', file);
       updateOfficeBrand(await api.upload<OfficeBrand>('/api/office/brand/logo', form));
+      setCropLogoFile(null);
       showToast('Logo updated', 'success');
     } catch (err: any) {
       showToast(err.message, 'error');
@@ -114,7 +128,7 @@ export const BrandingSection: React.FC = () => {
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 className="hidden"
-                onChange={(e) => e.target.files?.[0] && uploadLogo(e.target.files[0])}
+                onChange={(e) => pickLogo(e.target.files?.[0])}
               />
               <Button variant="secondary" size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
                 <ImagePlus size={14} /> {office.logoUrl ? 'Change' : 'Upload'}
@@ -126,6 +140,16 @@ export const BrandingSection: React.FC = () => {
               )}
             </div>
           </div>
+
+          <AvatarCropModal
+            file={cropLogoFile}
+            onCancel={() => setCropLogoFile(null)}
+            onSave={uploadLogo}
+            allowShapes
+            defaultShape="rectangle"
+            title="Adjust office logo"
+            transparent
+          />
 
           {/* Colour */}
           <div>
