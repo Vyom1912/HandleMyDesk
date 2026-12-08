@@ -8,8 +8,8 @@ import { PasswordInput, guessableWords } from '../ui/PasswordInput';
 import { AvatarCropModal } from './AvatarCropModal';
 
 /** Your photo, name, title, phone and status. Email and role are set by an administrator. */
-const ProfileSection: React.FC = () => {
-  const { currentUser, updateProfile, uploadAvatar, removeAvatar, showToast } = useApp();
+const ProfileSection: React.FC<{ onCloseAccount: () => void }> = ({ onCloseAccount }) => {
+  const { currentUser, updateProfile, uploadAvatar, removeAvatar, showToast, navigate } = useApp();
   const [form, setForm] = useState({ name: currentUser?.name ?? '', title: currentUser?.title ?? '', phone: currentUser?.phone ?? '' });
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -99,6 +99,16 @@ const ProfileSection: React.FC = () => {
                 Remove
               </Button>
             )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                onCloseAccount();
+                navigate({ view: 'team', userId: currentUser.id });
+              }}
+            >
+              View public profile
+            </Button>
           </div>
         </div>
       </div>
@@ -210,7 +220,7 @@ export const AccountModal: React.FC = () => {
         </div>
       }
     >
-      <ProfileSection />
+      <ProfileSection onCloseAccount={close} />
 
 
       <form id="password-form" onSubmit={handleChangePassword} className="space-y-3">

@@ -344,16 +344,23 @@ export const MessagesView: React.FC = () => {
                   >
                     <ArrowLeft size={16} />
                   </button>
-                  <Avatar src={selectedPeer.avatar} name={selectedPeer.name} size={30} />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-fg truncate">{selectedPeer.name}</span>
-                      <Tag tone={selectedPeer.role === 'admin' ? 'blue' : selectedPeer.role === 'pm' ? 'amber' : 'gray'}>
-                        {selectedPeer.role === 'admin' ? 'Admin' : selectedPeer.role === 'pm' ? 'Leader' : 'Member'}
-                      </Tag>
+                  <button
+                    type="button"
+                    onClick={() => navigate({ view: 'team', userId: selectedPeer.id })}
+                    className="flex items-center gap-2.5 min-w-0 text-left hover:opacity-85 transition-opacity"
+                    title={`View ${selectedPeer.name}'s profile`}
+                  >
+                    <Avatar src={selectedPeer.avatar} name={selectedPeer.name} size={30} />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold text-fg truncate hover:underline underline-offset-2">{selectedPeer.name}</span>
+                        <Tag tone={selectedPeer.role === 'admin' ? 'blue' : selectedPeer.role === 'pm' ? 'amber' : 'gray'}>
+                          {selectedPeer.role === 'admin' ? 'Admin' : selectedPeer.role === 'pm' ? 'Leader' : 'Member'}
+                        </Tag>
+                      </div>
+                      <p className="text-xs text-fg-faint truncate">{selectedPeer.title}</p>
                     </div>
-                    <p className="text-xs text-fg-faint truncate">{selectedPeer.title}</p>
-                  </div>
+                  </button>
                 </div>
                 {assignableProjects.length > 0 && (
                   <Button size="sm" variant="secondary" onClick={openTodoModal} className="shrink-0">

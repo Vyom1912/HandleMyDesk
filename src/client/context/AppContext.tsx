@@ -59,6 +59,9 @@ export function routeToPath(route: Route): string {
   if (route.view === 'messages' && route.userId) {
     return `/messages/${encodeURIComponent(route.userId)}`;
   }
+  if (route.view === 'team' && route.userId) {
+    return `/team/${encodeURIComponent(route.userId)}`;
+  }
   return `/${PAGE_PATHS[route.view]}`;
 }
 
@@ -71,6 +74,9 @@ function parsePath(pathname: string): Route {
   }
   if (parts[0] === 'messages') {
     return { view: 'messages', userId: parts[1] ? decodeURIComponent(parts[1]) : undefined };
+  }
+  if (parts[0] === 'team') {
+    return { view: 'team', userId: parts[1] ? decodeURIComponent(parts[1]) : undefined };
   }
   const page = (Object.keys(PAGE_PATHS) as PageView[]).find((p) => PAGE_PATHS[p] === (parts[0] ?? ''));
   return { view: page ?? 'home' };
@@ -147,9 +153,11 @@ interface AppContextType {
   openProject: (projectId: string, section?: ProjectSection, taskId?: string) => void;
   // Live connection to the server: 'reconnecting' while it's down, 'offline' without a network
   connection: 'online' | 'reconnecting' | 'offline';
-  updateProfile: (patch: Partial<Pick<User, 'name' | 'title' | 'phone' | 'status'>>) => Promise<void>;
+  updateProfile: (patch: Partial<Pick<User, 'name' | 'title' | 'phone' | 'status' | 'bio' | 'hobbies' | 'portfolioLinks'>>) => Promise<void>;
   uploadAvatar: (file: File) => Promise<void>;
   removeAvatar: () => Promise<void>;
+  uploadGalleryPhoto: (file: File) => Promise<void>;
+  removeGalleryPhoto: (url: string) => Promise<void>;
   isShortcutsOpen: boolean;
   setIsShortcutsOpen: (open: boolean) => void;
   // Appearance
@@ -584,7 +592,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAllEmployees((list) => list.map((u) => (u.id === user.id ? user : u)));
   };
 
-  const updateProfile = async (patch: Partial<Pick<User, 'name' | 'title' | 'phone' | 'status'>>) => {
+  const updateProfile = async (patch: Partial<Pick<User, 'name' | 'title' | 'phone' | 'status' | 'bio' | 'hobbies' | 'portfolioLinks'>>) => {
     applyUser(await api.put<User>('/api/auth/me', patch));
   };
 
@@ -596,6 +604,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const removeAvatar = async () => {
     applyUser(await api.delete<User>('/api/auth/me/avatar'));
+  };
+
+  const uploadGalleryPhoto = async (file: File) => {
+    const form = new FormData();
+    form.append('photo', file);
+    applyUser(await api.upload<User>('/api/auth/me/gallery', form));
+  };
+
+  const removeGalleryPhoto = async (url: string) => {
+    applyUser(await api.delete<User>(`/api/auth/me/gallery?url=${encodeURIComponent(url)}`));
   };
 
   const subscribe = useCallback((listener: (event: AppEvent) => void) => {
@@ -688,6 +706,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateProfile,
         uploadAvatar,
         removeAvatar,
+        uploadGalleryPhoto,
+        removeGalleryPhoto,
         setIsNotificationsOpen,
         toast,
         showToast,

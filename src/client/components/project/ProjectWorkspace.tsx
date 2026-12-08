@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Star, Link as LinkIcon, AlertCircle, FileText, ExternalLink } from 'lucide-react';
+import { Star, Link as LinkIcon, AlertCircle, FileText, ExternalLink, ArrowLeft } from 'lucide-react';
 import {
   Project,
   Task,
@@ -82,7 +82,7 @@ const ENDPOINTS: Record<ProjectResource, string> = {
 
 export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId }) => {
   const office = useOffice();
-  const { currentUser, route, openProject, navigate, showToast, deleteWithUndo, subscribe, refreshProjects, favoriteIds, toggleFavorite } = useApp();
+  const { currentUser, route, openProject, navigate, canGoBack, goBack, showToast, deleteWithUndo, subscribe, refreshProjects, favoriteIds, toggleFavorite } = useApp();
   const activeSection: ProjectSection = route.view === 'project' ? route.section : 'overview';
   const openTaskId = route.view === 'project' ? route.taskId : undefined;
 
@@ -363,6 +363,16 @@ export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId })
         <div className="flex-1 overflow-y-auto">
           {/* Project header */}
           <div className="mx-auto px-4 sm:px-8 lg:px-12 pt-4 sm:pt-8 max-w-6xl">
+            {canGoBack && (
+              <button
+                type="button"
+                onClick={goBack}
+                className="inline-flex items-center gap-1.5 text-meta font-medium text-fg-muted hover:text-fg mb-2 -ml-1.5 px-1.5 py-1 rounded-md hover:bg-hover transition-colors"
+              >
+                <ArrowLeft size={14} />
+                <span>Back</span>
+              </button>
+            )}
             <div className="flex flex-wrap items-center gap-2 text-xs text-fg-faint mb-2">
               <span className="font-mono">{project.code}</span>
               <span aria-hidden="true">·</span>

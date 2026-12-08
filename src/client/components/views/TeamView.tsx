@@ -241,15 +241,26 @@ export const TeamView: React.FC = () => {
             return (
               <li key={emp.id} className={`grid grid-cols-[minmax(0,1fr)_auto] ${columns} gap-3 px-3 py-2.5 items-center hover:bg-subtle ${inactive ? 'opacity-60' : ''}`}>
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className="relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => navigate({ view: 'team', userId: emp.id })}
+                    className="relative shrink-0 rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    aria-label={`View ${emp.name}'s profile`}
+                  >
                     <Avatar src={emp.avatar} name={emp.name} size={30} />
                     {!inactive && (
                       <span className={`absolute -bottom-px -right-px w-2.5 h-2.5 rounded-full ring-2 ring-canvas ${STATUS_DOT[emp.status]}`} title={STATUS_LABEL[emp.status]} aria-label={STATUS_LABEL[emp.status]} />
                     )}
-                  </span>
+                  </button>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 text-sm font-medium text-fg">
-                      <span className="truncate">{emp.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => navigate({ view: 'team', userId: emp.id })}
+                        className="truncate hover:underline underline-offset-2 text-left"
+                      >
+                        {emp.name}
+                      </button>
                       {emp.id === currentUser?.id && <Tag>You</Tag>}
                       {inactive && <Tag tone="red">Deactivated</Tag>}
                       {!inactive && emp.id !== currentUser?.id && (

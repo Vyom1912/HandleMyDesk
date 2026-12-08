@@ -2,6 +2,12 @@ export type UserRole = 'admin' | 'pm' | 'member';
 
 export type UserStatus = 'active' | 'away' | 'busy';
 
+export interface UserPortfolioLink {
+  id: string;
+  label: string;
+  url: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -15,6 +21,11 @@ export interface User {
   initials: string;
   // false when an administrator has deactivated the account (kept for history)
   active?: boolean;
+  // Personal profile fields
+  bio?: string;
+  hobbies?: string[];
+  portfolioLinks?: UserPortfolioLink[];
+  gallery?: string[];
 }
 
 export type ClientStatus = 'active' | 'prospect' | 'inactive';

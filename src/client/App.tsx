@@ -12,6 +12,7 @@ import { ProjectDirectoryView } from './components/views/ProjectDirectoryView';
 import { GlobalTasksView } from './components/views/GlobalTasksView';
 import { ClientsView } from './components/views/ClientsView';
 import { TeamView } from './components/views/TeamView';
+import { MemberProfileView } from './components/views/MemberProfileView';
 import { MessagesView } from './components/views/MessagesView';
 import { LoginView } from './components/views/LoginView';
 import { SetPasswordView } from './components/views/SetPasswordView';
@@ -192,7 +193,7 @@ export const App: React.FC = () => {
         ) : route.view === 'clients' ? (
           <ClientsView />
         ) : route.view === 'team' ? (
-          <TeamView />
+          route.userId ? <MemberProfileView userId={route.userId} /> : <TeamView />
         ) : route.view === 'admin' ? (
           <AdminView />
         ) : route.view === 'project' ? (

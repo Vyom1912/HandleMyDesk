@@ -2606,6 +2606,29 @@ app.put(
     if (phone !== undefined) user.phone = phone;
     const status = oneOf(body.status, USER_STATUSES, 'status');
     if (status) user.status = status;
+    if (body.bio !== undefined) {
+      user.bio = text(body.bio, 'Bio', 5000, false) ?? '';
+    }
+    if (body.hobbies !== undefined) {
+      if (!Array.isArray(body.hobbies)) throw new HttpError(400, 'Hobbies must be a list');
+      user.hobbies = body.hobbies
+        .map((h: unknown) => String(h).trim().slice(0, 40))
+        .filter(Boolean)
+        .slice(0, 15);
+    }
+    if (body.portfolioLinks !== undefined) {
+      if (!Array.isArray(body.portfolioLinks)) throw new HttpError(400, 'Links must be a list');
+      user.portfolioLinks = body.portfolioLinks
+        .slice(0, 8)
+        .map((item: any) => {
+          const label = String(item?.label ?? '').trim().slice(0, 60);
+          const url = String(item?.url ?? '').trim().slice(0, 500);
+          if (!label || !/^https?:\/\//i.test(url)) {
+            throw new HttpError(400, 'Each link needs a label and an http:// or https:// URL');
+          }
+          return { id: String(item?.id || newId('lnk')), label, url };
+        });
+    }
     db.save();
     res.json(user);
   })
@@ -2661,6 +2684,41 @@ app.delete(
     user.avatar = '';
     db.save();
     if (previous) fs.rmSync(previous, { force: true });
+    res.json(user);
+  })
+);
+
+app.post(
+  '/api/auth/me/gallery',
+  authMiddleware,
+  keepTenant(avatarUpload.single('photo')),
+  route((req, res) => {
+    const user = req.user!;
+    if (!req.file) throw new HttpError(400, 'Choose a JPG, PNG, WebP or GIF image up to 2 MB');
+    const gallery = user.gallery ?? [];
+    if (gallery.length >= 3) {
+      fs.rmSync(path.join(avatarDir(currentTenant()), req.file.filename), { force: true });
+      throw new HttpError(400, 'You can add up to 3 profile photos');
+    }
+    const url = `/api/avatars/${encodeURIComponent(currentTenant().id)}/${req.file.filename}`;
+    user.gallery = [...gallery, url];
+    db.save();
+    res.json(user);
+  })
+);
+
+app.delete(
+  '/api/auth/me/gallery',
+  authMiddleware,
+  route((req, res) => {
+    const user = req.user!;
+    const target = String(req.body?.url ?? req.query?.url ?? '');
+    const gallery = user.gallery ?? [];
+    if (!target || !gallery.includes(target)) throw new HttpError(404, 'Photo not found');
+    user.gallery = gallery.filter((u) => u !== target);
+    db.save();
+    const file = ownAvatarFile(target);
+    if (file) fs.rmSync(file, { force: true });
     res.json(user);
   })
 );
