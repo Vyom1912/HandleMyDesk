@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, RefreshCw, LogOut, LifeBuoy } from 'lucide-react';
 import { SupportModal } from './components/modals/SupportModal';
 import { useOffice } from './services/office';
-import { returnToOwnerConsole } from './services/api';
+import { returnToOwnerConsole, NET_STATE_EVENT } from './services/api';
 import { useApp } from './context/AppContext';
 import { Sidebar } from './components/layout/Sidebar';
 import { BottomNav } from './components/layout/BottomNav';
@@ -24,7 +24,7 @@ import { ConfirmDialog, ToastBanner } from './components/ui/Feedback';
 import { Button } from './components/ui/Field';
 import { useDialogBehavior } from './components/ui/Modal';
 import { useKeyboardShortcuts, ShortcutsModal } from './components/ui/Shortcuts';
-import { WorkspaceSkeleton } from './components/ui/Skeleton';
+import { BrandLoader } from './components/ui/BrandLoader';
 
 const MobileSidebar: React.FC = () => {
   const { mobileNavOpen, setMobileNavOpen } = useApp();
@@ -40,20 +40,42 @@ const MobileSidebar: React.FC = () => {
   );
 };
 
-// Shown while the live connection is down; waits 2 s so brief blips don't flash
+// Shown while the live connection is down or the server is waking up
 const ConnectionNotice: React.FC = () => {
   const { connection } = useApp();
   const [visible, setVisible] = useState(false);
+  const [netState, setNetState] = useState<'slow' | 'offline' | 'ok'>('ok');
+
   useEffect(() => {
-    if (connection === 'online') return setVisible(false);
+    const onNet = (e: Event) => {
+      const state = (e as CustomEvent<{ state: 'slow' | 'offline' | 'ok' }>).detail?.state;
+      if (state) setNetState(state);
+    };
+    window.addEventListener(NET_STATE_EVENT, onNet);
+    return () => window.removeEventListener(NET_STATE_EVENT, onNet);
+  }, []);
+
+  useEffect(() => {
+    if (connection === 'online' && netState === 'ok') return setVisible(false);
+    if (netState === 'slow') {
+      setVisible(true);
+      return;
+    }
     const t = setTimeout(() => setVisible(true), 2000);
     return () => clearTimeout(t);
-  }, [connection]);
-  if (!visible || connection === 'online') return null;
+  }, [connection, netState]);
+
+  if (!visible || (connection === 'online' && netState === 'ok')) return null;
+  const isOffline = connection === 'offline' || netState === 'offline';
+  const msg = isOffline
+    ? "You're offline. Changes can't be saved until the connection is back."
+    : netState === 'slow'
+      ? 'Server is waking up — hanging on for a response…'
+      : 'Reconnecting… live updates are paused.';
   return (
     <div role="status" className="fixed top-3 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-2 h-8 px-3 rounded-full bg-fg text-canvas text-meta shadow-lg animate-fade-in">
       <span className="w-2 h-2 rounded-full bg-tone-amber-bg animate-pulse" aria-hidden="true" />
-      {connection === 'offline' ? "You're offline. Changes can't be saved until the connection is back." : 'Reconnecting… live updates are paused.'}
+      {msg}
     </div>
   );
 };
@@ -137,7 +159,7 @@ export const App: React.FC = () => {
 
   if (authStatus === 'checking' || loading) {
     return (
-      <WorkspaceSkeleton />
+      <BrandLoader fullScreen label={authStatus === 'checking' ? 'Checking session…' : 'Loading your workspace…'} />
     );
   }
 

@@ -121,6 +121,7 @@ export const ClientsView: React.FC = () => {
 
   return (
     <PageShell
+      eyebrow="Directory"
       title="Clients"
       description={`${visible.length} of ${clients.length} accounts`}
       actions={

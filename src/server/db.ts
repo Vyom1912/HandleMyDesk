@@ -1432,6 +1432,9 @@ export class Database {
     }
     this.sql.exec('CREATE TABLE IF NOT EXISTS credentials (user_id TEXT PRIMARY KEY, password_hash TEXT NOT NULL)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)');
+    this.sql.exec(
+      'CREATE TABLE IF NOT EXISTS audit_logs (id TEXT PRIMARY KEY, created_at TEXT NOT NULL, actor_id TEXT, actor_name TEXT, action TEXT NOT NULL, target TEXT, detail TEXT)'
+    );
 
     const applied = new Set((this.sql.prepare('SELECT version FROM schema_migrations').all() as Array<{ version: number }>).map((r) => r.version));
     const pending = MIGRATIONS.filter((m) => !applied.has(m.version));
@@ -1478,6 +1481,54 @@ export class Database {
   public schemaVersion(): number {
     const row = this.sql.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null };
     return row.v ?? 0;
+  }
+
+  public appendAudit(entry: { actorId?: string; actorName?: string; action: string; target?: string; detail?: string }): void {
+    const id = `aud-${crypto.randomUUID().slice(0, 8)}`;
+    const createdAt = new Date().toISOString();
+    this.sql
+      .prepare('INSERT INTO audit_logs (id, created_at, actor_id, actor_name, action, target, detail) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(id, createdAt, entry.actorId ?? null, entry.actorName ?? null, entry.action, entry.target ?? null, entry.detail ?? null);
+    recordRow(this.office, 'audit_logs', id, {
+      id,
+      created_at: createdAt,
+      actor_id: entry.actorId ?? null,
+      actor_name: entry.actorName ?? null,
+      action: entry.action,
+      target: entry.target ?? null,
+      detail: entry.detail ?? null,
+    });
+  }
+
+  public listAudits(limit = 50): Array<{
+    id: string;
+    createdAt: string;
+    actorId: string | null;
+    actorName: string | null;
+    action: string;
+    target: string | null;
+    detail: string | null;
+  }> {
+    const rows = this.sql
+      .prepare('SELECT id, created_at, actor_id, actor_name, action, target, detail FROM audit_logs ORDER BY created_at DESC LIMIT ?')
+      .all(Math.max(1, Math.min(limit, 200))) as Array<{
+      id: string;
+      created_at: string;
+      actor_id: string | null;
+      actor_name: string | null;
+      action: string;
+      target: string | null;
+      detail: string | null;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      createdAt: r.created_at,
+      actorId: r.actor_id,
+      actorName: r.actor_name,
+      action: r.action,
+      target: r.target,
+      detail: r.detail,
+    }));
   }
 
   private load() {

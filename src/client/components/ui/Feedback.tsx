@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+import { CheckCircle2, AlertCircle, Info, X, Copy, Check } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Modal } from './Modal';
 import { Button, inputClass } from './Field';
@@ -82,5 +82,48 @@ export const ToastBanner: React.FC = () => {
         </div>
       )}
     </div>
+  );
+};
+
+/** One-click copy button with brief checkmark confirmation. */
+export const CopyButton: React.FC<{ text: string; title?: string; size?: number; className?: string }> = ({
+  text,
+  title = 'Copy',
+  size = 13,
+  className = '',
+}) => {
+  const [done, setDone] = useState(false);
+  if (!text) return null;
+
+  const copy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch {
+        // Clipboard unavailable
+      }
+      ta.remove();
+    }
+    setDone(true);
+    setTimeout(() => setDone(false), 1200);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      title={done ? 'Copied' : title}
+      aria-label={done ? 'Copied' : title}
+      className={`inline-flex items-center justify-center w-7 h-7 rounded-md text-fg-muted hover:text-fg hover:bg-hover transition-colors ${className}`}
+    >
+      {done ? <Check size={size} className="text-tone-green-fg" /> : <Copy size={size} />}
+    </button>
   );
 };

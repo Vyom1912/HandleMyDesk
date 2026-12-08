@@ -125,6 +125,7 @@ export const ProjectDirectoryView: React.FC = () => {
 
   return (
     <PageShell
+      eyebrow="Workspace"
       title="All projects"
       description={`${visible.length} of ${projects.length} projects`}
       actions={

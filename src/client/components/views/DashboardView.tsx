@@ -74,6 +74,7 @@ export const DashboardView: React.FC = () => {
 
   return (
     <PageShell
+      eyebrow="Overview"
       title={`${greeting}, ${currentUser?.name.split(' ')[0]}`}
       crumb="Home"
       description={dateLine}

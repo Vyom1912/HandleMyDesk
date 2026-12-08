@@ -69,6 +69,7 @@ export const GlobalTasksView: React.FC = () => {
 
   return (
     <PageShell
+      eyebrow="Workspace"
       title="My tasks"
       description="Your work across every project, by due date"
       width="narrow"

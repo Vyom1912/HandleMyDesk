@@ -81,6 +81,56 @@ const SignInSection: React.FC = () => {
   );
 };
 
+interface AuditEntry {
+  id: string;
+  createdAt: string;
+  actorName: string | null;
+  action: string;
+  target: string | null;
+  detail: string | null;
+}
+
+const AuditLogSection: React.FC = () => {
+  const [logs, setLogs] = useState<AuditEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api
+      .get<{ logs: AuditEntry[] }>('/api/admin/audit-logs?limit=25')
+      .then((d) => setLogs(d.logs))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <section className="mb-10" aria-labelledby="audit-heading">
+      <h2 id="audit-heading" className="text-base font-semibold text-fg">
+        Security audit log
+      </h2>
+      <p className="text-sm text-fg-muted mt-1">Append-only record of user role changes, password resets, deactivations, and backups.</p>
+      {loading ? (
+        <ListSkeleton rows={3} label="Loading audit log" className="mt-3" />
+      ) : logs.length === 0 ? (
+        <p className="text-meta text-fg-faint mt-3">No security events recorded yet.</p>
+      ) : (
+        <ul className="mt-3 border border-line rounded-lg divide-y divide-line max-h-72 overflow-y-auto">
+          {logs.map((entry) => (
+            <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-meta">
+              <div className="min-w-0">
+                <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-subtle text-fg mr-2">{entry.action}</span>
+                <span className="text-fg font-medium">{entry.actorName ?? 'System'}</span>
+                {entry.target && <span className="text-fg-muted"> → {entry.target}</span>}
+                {entry.detail && <span className="text-fg-faint"> ({entry.detail})</span>}
+              </div>
+              <span className="text-xs text-fg-faint num">{formatDateTime(entry.createdAt)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+};
+
 export const AdminView: React.FC = () => {
   const { currentUser, navigate, showToast } = useApp();
   const [backups, setBackups] = useState<BackupInfo[]>([]);
@@ -138,7 +188,7 @@ export const AdminView: React.FC = () => {
   const newest = backups[0];
 
   return (
-    <PageShell title="Admin" description="Workspace administration" width="narrow">
+    <PageShell eyebrow="System" title="Admin" description="Workspace administration" width="narrow">
       <section className="mb-10">
         <h2 className="text-base font-semibold text-fg">People</h2>
         <p className="text-sm text-fg-muted mt-1">Add people, change roles, reset passwords and deactivate accounts from the Team page.</p>
@@ -151,6 +201,7 @@ export const AdminView: React.FC = () => {
       <ExportSection />
       <TemplatesSection />
       <SignInSection />
+      <AuditLogSection />
 
       <section aria-labelledby="backups-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">

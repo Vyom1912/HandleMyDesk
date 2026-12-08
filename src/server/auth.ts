@@ -53,12 +53,23 @@ export function authMiddleware(req: AuthenticatedRequest, res: Response, next: N
 
   let userId: string;
   let tokenVersion: number;
+  let tokenExp = 0;
+  let isSupport = false;
   try {
-    const decoded = jwt.verify(authHeader.substring(7), JWT_SECRET) as { id: string; sv?: number; cid?: string; kind?: string };
+    const decoded = jwt.verify(authHeader.substring(7), JWT_SECRET) as {
+      id: string;
+      sv?: number;
+      cid?: string;
+      kind?: string;
+      exp?: number;
+      sup?: string;
+    };
     // Owner tokens are for the owner console only; office tokens only work in their own office
     if (decoded.kind === 'owner' || (decoded.cid ?? MAIN_TENANT_ID) !== currentTenant().id) throw new Error('wrong office');
     userId = decoded.id;
     tokenVersion = decoded.sv ?? 0;
+    tokenExp = decoded.exp ?? 0;
+    isSupport = Boolean(decoded.sup);
   } catch {
     res.status(401).json({ error: 'Session expired or invalid. Please sign in again.' });
     return;
@@ -87,6 +98,13 @@ export function authMiddleware(req: AuthenticatedRequest, res: Response, next: N
   }
 
   req.user = user;
+  // Sliding token renewal: refresh tokens with < 4 days remaining so active staff stay signed in
+  if (!mustChange && !isSupport && tokenExp > 0) {
+    const remainingSec = tokenExp - Math.floor(Date.now() / 1000);
+    if (remainingSec > 0 && remainingSec < 4 * 24 * 3600) {
+      res.setHeader('X-Auth-Token', generateToken(user));
+    }
+  }
   next();
 }
 

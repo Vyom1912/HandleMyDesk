@@ -390,7 +390,7 @@ export const ProjectWorkspace: React.FC<{ projectId: string }> = ({ projectId })
             </div>
           </div>
 
-          <div className="mx-auto px-4 sm:px-8 lg:px-12 py-4 sm:py-6 max-w-6xl">
+          <div key={activeSection} className="mx-auto px-4 sm:px-8 lg:px-12 py-4 sm:py-6 max-w-6xl animate-page-enter">
             <Section />
           </div>
         </div>

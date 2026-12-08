@@ -197,6 +197,7 @@ export const TeamView: React.FC = () => {
 
   return (
     <PageShell
+      eyebrow="Directory"
       title="Team"
       description={`${allEmployees.length - inactiveCount} people across ${departments.length} departments`}
       actions={

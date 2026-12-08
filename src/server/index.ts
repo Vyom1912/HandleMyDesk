@@ -1,7 +1,9 @@
 import './env';
 import express, { Request, Response, NextFunction } from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -100,6 +102,30 @@ app.use(
     crossOriginEmbedderPolicy: false,
   })
 );
+
+// Gzip/Brotli compression for API JSON & static assets
+app.use(compression());
+
+// Configurable rate limiting: active in production (or when RATE_LIMIT=true), disabled in tests or RATE_LIMIT=false
+const IS_TEST = process.env.NODE_ENV === 'test';
+const ENABLE_RATE_LIMIT = !IS_TEST && process.env.RATE_LIMIT !== 'false' && (IS_PROD || process.env.RATE_LIMIT === 'true');
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 400,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => !ENABLE_RATE_LIMIT,
+  message: { error: 'Too many requests, please slow down a moment.' },
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => !ENABLE_RATE_LIMIT,
+  message: { error: 'Too many sign-in attempts. Please wait 15 minutes and try again.' },
+});
+app.use('/api', apiLimiter);
 
 // The Vite dev server proxies /api, so cross-origin access is only needed when explicitly configured
 if (process.env.CORS_ORIGIN) {
@@ -356,7 +382,16 @@ app.use('/api/projects/:id', (req: AuthenticatedRequest, res, next) => {
 
 // Lets people (and the dev tooling) confirm which server process is answering
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, pid: process.pid, uptimeSeconds: Math.round(process.uptime()), schemaVersion: db.schemaVersion(), cloud: cloudStatus(), keepAwake: keepAwakeStatus() });
+  res.json({
+    ok: true,
+    pid: process.pid,
+    uptimeSeconds: Math.round(process.uptime()),
+    schemaVersion: db.schemaVersion(),
+    compression: true,
+    rateLimit: ENABLE_RATE_LIMIT,
+    cloud: cloudStatus(),
+    keepAwake: keepAwakeStatus(),
+  });
 });
 
 // ==========================================
@@ -365,6 +400,7 @@ app.get('/api/health', (req, res) => {
 
 app.post(
   '/api/auth/login',
+  authLimiter,
   route(async (req, res) => {
     const email = text(req.body?.email, 'Email', 200, true)!.trim().toLowerCase();
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
@@ -512,6 +548,7 @@ app.post(
     database.users.push(user);
     db.save();
     db.setPasswordHash(user.id, await bcrypt.hash(password, 10), { mustChange });
+    db.appendAudit({ actorId: req.user!.id, actorName: req.user!.name, action: 'user.create', target: user.email, detail: `Role: ${user.role}` });
 
     // The temporary password is shown once to the admin and never stored in plain text
     res.status(201).json({ user, temporaryPassword: password, mustChangePassword: mustChange });
@@ -541,6 +578,7 @@ app.put(
       throw new HttpError(400, 'Keep at least one administrator. Make someone else an admin first.');
     }
 
+    const prevRole = user.role;
     if (name) renameUser(user, name);
     if (email) user.email = email;
     if (role) user.role = role;
@@ -554,6 +592,9 @@ app.put(
     if (status) user.status = status;
 
     db.save();
+    if (role && role !== prevRole) {
+      db.appendAudit({ actorId: req.user!.id, actorName: req.user!.name, action: 'user.role', target: user.email, detail: `${prevRole} -> ${role}` });
+    }
     res.json(user);
   })
 );
@@ -569,6 +610,7 @@ app.post(
     user.active = false;
     db.save();
     revokeSessions(user.id);
+    db.appendAudit({ actorId: req.user!.id, actorName: req.user!.name, action: 'user.deactivate', target: user.email });
     res.json(user);
   })
 );
@@ -581,6 +623,7 @@ app.post(
     const user = findEmployee(req);
     user.active = true;
     db.save();
+    db.appendAudit({ actorId: req.user!.id, actorName: req.user!.name, action: 'user.reactivate', target: user.email });
     res.json(user);
   })
 );
@@ -594,13 +637,19 @@ app.post(
     const password = temporaryPassword();
     db.setPasswordHash(user.id, await bcrypt.hash(password, 10), { mustChange: true });
     revokeSessions(user.id);
+    db.appendAudit({ actorId: req.user!.id, actorName: req.user!.name, action: 'user.reset_password', target: user.email });
     res.json({ temporaryPassword: password });
   })
 );
 
 // ==========================================
-// BACKUPS (admins only)
+// BACKUPS & AUDIT LOGS (admins only)
 // ==========================================
+
+app.get('/api/admin/audit-logs', authMiddleware, requireRole(['admin']), (req, res) => {
+  const limit = Number(req.query.limit) || 50;
+  res.json({ logs: db.listAudits(limit) });
+});
 
 app.get('/api/admin/backups', authMiddleware, requireRole(['admin']), (req, res) => {
   res.json({ backups: listBackups(currentTenant().backupDir), directory: currentTenant().backupDir, keep: BACKUP_KEEP });
@@ -611,7 +660,9 @@ app.post(
   authMiddleware,
   requireRole(['admin']),
   route((req, res) => {
-    res.status(201).json(db.backup('manual'));
+    const info = db.backup('manual');
+    db.appendAudit({ actorId: req.user!.id, actorName: req.user!.name, action: 'backup.create', target: info.name });
+    res.status(201).json(info);
   })
 );
 
@@ -624,6 +675,7 @@ app.get(
     if (!isBackupName(name)) throw new HttpError(400, 'Invalid backup name');
     const file = backupPath(name, currentTenant().backupDir);
     if (!fs.existsSync(file)) throw new HttpError(404, 'Backup not found');
+    db.appendAudit({ actorId: req.user!.id, actorName: req.user!.name, action: 'backup.download', target: name });
     res.download(file, name);
   })
 );

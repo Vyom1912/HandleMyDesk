@@ -5,6 +5,7 @@ import { api } from '../../../services/api';
 import { useApp } from '../../../context/AppContext';
 import { useProject } from '../ProjectContext';
 import { Modal, useDirty } from '../../ui/Modal';
+import { CopyButton } from '../../ui/Feedback';
 import { Button, Field, IconButton, inputClass, selectClass, SectionHeader, EmptyState } from '../../ui/Field';
 
 export const LINK_CATEGORIES: Array<{ value: ProjectLink['category']; label: string; icon: React.ElementType; placeholder: string }> = [
@@ -176,6 +177,7 @@ export const LinksSection: React.FC = () => {
                         {link.description && ` · ${link.description}`}
                       </div>
                     </a>
+                    <CopyButton text={link.url} title={`Copy ${link.title} URL`} className="hover-reveal" />
                     {canEdit && (
                       <div className="flex gap-0.5 hover-reveal">
                         <IconButton

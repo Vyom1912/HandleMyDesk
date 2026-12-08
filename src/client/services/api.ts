@@ -75,6 +75,16 @@ export function returnToOwnerConsole() {
 // Fired when the server rejects our token, so the app can return to the sign-in screen
 export const UNAUTHORIZED_EVENT = 'handlemydesk-unauthorized';
 
+// Connection state events for slow/waking-up Render servers ('slow' | 'offline' | 'ok')
+export const NET_STATE_EVENT = 'handlemydesk:net';
+let lastNetState: 'slow' | 'offline' | 'ok' = 'ok';
+function emitNetState(state: 'slow' | 'offline' | 'ok') {
+  if (state === lastNetState) return;
+  lastNetState = state;
+  window.dispatchEvent(new CustomEvent(NET_STATE_EVENT, { detail: { state } }));
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 function authHeaders(init?: HeadersInit): Headers {
   const headers = new Headers(init || {});
   const token = getStoredToken();
@@ -103,12 +113,32 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   // FormData sets its own multipart boundary
   if (!(options.body instanceof FormData)) headers.set('Content-Type', 'application/json');
 
+  const isRead = !options.method || options.method === 'GET';
+  const slowTimer = setTimeout(() => emitNetState('slow'), 4000);
   let response: Response;
   try {
-    response = await fetch(endpoint, { ...options, headers });
-  } catch {
-    throw new Error('Cannot reach the server. Check your connection and try again.');
+    // Reads are retried with backoff (e.g. Render cold start); writes are never sent twice.
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        response = await fetch(endpoint, { ...options, headers });
+        break;
+      } catch {
+        if (!isRead || attempt >= 2) {
+          emitNetState('offline');
+          throw new Error('Cannot reach the server. Check your connection and try again.');
+        }
+        emitNetState('slow');
+        await wait(3000 * (attempt + 1));
+      }
+    }
+    emitNetState('ok');
+  } finally {
+    clearTimeout(slowTimer);
   }
+
+  // Sliding token renewal: keep active sessions fresh without re-login
+  const renewed = response.headers.get('X-Auth-Token');
+  if (renewed && getStoredToken()) setStoredToken(renewed);
 
   if (!response.ok) throw await errorFrom(response);
   return response.json();
@@ -124,17 +154,21 @@ export const api = {
   upload: <T>(url: string, form: FormData) => request<T>(url, { method: 'POST', body: form }),
 
   // Downloads need the auth header, so fetch the file and hand the browser a blob URL
-  download: async (url: string, filename: string) => {
+  download: async (url: string, fallbackName: string) => {
     const response = await fetch(url, { headers: authHeaders() });
     if (!response.ok) throw await errorFrom(response);
+    const renewed = response.headers.get('X-Auth-Token');
+    if (renewed && getStoredToken()) setStoredToken(renewed);
+    const disposition = response.headers.get('Content-Disposition') || '';
+    const match = /filename="?([^"]+)"?/.exec(disposition);
     const blobUrl = URL.createObjectURL(await response.blob());
     const a = document.createElement('a');
     a.href = blobUrl;
-    a.download = filename;
+    a.download = match ? match[1] : fallbackName;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
   },
 };
 
